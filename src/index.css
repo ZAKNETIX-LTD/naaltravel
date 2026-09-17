@@ -1,0 +1,54 @@
+@import "tailwindcss";
+@import "react-day-picker/style.css";
+
+@theme {
+  --font-sans: "Plus Jakarta Sans", ui-sans-serif, system-ui, sans-serif;
+  --font-display: "Fraunces", ui-serif, Georgia, serif;
+  --color-naall-navy: #003087;
+  --color-naall-blue: #0057c8;
+  --color-naall-deep: #001a47;
+  --color-naall-gold: #c9a227;
+  --color-naall-gold-light: #e8c547;
+  --color-naall-ink: #0b1f4a;
+  --color-naall-mist: #f4f6fb;
+}
+
+html {
+  font-family: var(--font-sans);
+}
+
+body {
+  margin: 0;
+  min-width: 320px;
+  color: var(--color-naall-ink);
+  background: var(--color-naall-mist);
+}
+
+.rdp-root {
+  --rdp-accent-color: #003087;
+  --rdp-accent-background-color: #e8f0ff;
+}
+
+button,
+input,
+select,
+textarea {
+  font: inherit;
+}
+
+@keyframes marquee {
+  from {
+    transform: translateX(0);
+  }
+  to {
+    transform: translateX(-50%);
+  }
+}
+
+.animate-marquee {
+  animation: marquee 36s linear infinite;
+}
+
+.animate-marquee:hover {
+  animation-play-state: paused;
+}
