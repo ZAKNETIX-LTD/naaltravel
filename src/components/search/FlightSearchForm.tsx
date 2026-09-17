@@ -126,7 +126,7 @@ export function FlightSearchForm({ compact = false }: { compact?: boolean }) {
 
   const fields =
     search.tripType === 'multicity' ? (
-      <div className="max-h-[30vh] space-y-6 overflow-y-auto pr-1 md:space-y-3">
+      <div className="max-h-[40vh] space-y-6 overflow-y-auto pr-1 md:space-y-3">
         {legs.map((leg, index) => (
           <div key={index} className="grid grid-cols-2 gap-4 lg:grid-cols-[1fr_32px_1fr_1fr] lg:items-end">
             <AirportField
@@ -136,8 +136,10 @@ export function FlightSearchForm({ compact = false }: { compact?: boolean }) {
               onChange={(from) => updateLeg(index, { from })}
               className={fieldLine}
             />
-            <div className="col-span-full flex items-center justify-center lg:col-span-1 lg:pb-6">
-              <SwapGlyph />
+            <div className="col-span-full flex justify-center py-1 lg:col-span-1 lg:h-full lg:items-center lg:justify-center lg:py-0 lg:pb-6">
+              <span className="grid size-9 place-items-center rounded-full bg-white shadow-md ring-1 ring-slate-200 lg:size-auto lg:bg-transparent lg:shadow-none lg:ring-0">
+                <SwapGlyph />
+              </span>
             </div>
             <AirportField
               label="To Where ?"
@@ -181,8 +183,13 @@ export function FlightSearchForm({ compact = false }: { compact?: boolean }) {
           onChange={(from) => setSearch({ from })}
           className={fieldLine}
         />
-        <div className="col-span-full flex h-full items-center justify-center lg:col-span-1 lg:pb-6">
-          <button type="button" onClick={swapAirports} aria-label="Swap airports">
+        <div className="col-span-full flex justify-center py-1 lg:col-span-1 lg:h-full lg:items-center lg:justify-center lg:py-0 lg:pb-6">
+          <button
+            type="button"
+            onClick={swapAirports}
+            aria-label="Swap airports"
+            className="grid size-9 place-items-center rounded-full bg-white shadow-md ring-1 ring-slate-200 lg:size-auto lg:bg-transparent lg:shadow-none lg:ring-0"
+          >
             <SwapGlyph />
           </button>
         </div>
@@ -193,27 +200,22 @@ export function FlightSearchForm({ compact = false }: { compact?: boolean }) {
           onChange={(to) => setSearch({ to })}
           className={fieldLine}
         />
-        <TravelDateField
-          label="Leaving On ?"
-          value={search.departDate}
-          onChange={(departDate) => setSearch({ departDate })}
-          className="h-auto border-b border-slate-200 pb-4 md:h-full"
-        />
+            <TravelDateField
+              label="Leaving On ?"
+              value={search.departDate}
+              onChange={(departDate) => setSearch({ departDate })}
+              className="col-span-full h-auto border-b border-slate-200 pb-4 md:h-full lg:col-span-1"
+            />
         {search.tripType === 'roundtrip' ? (
           <TravelDateField
             label="Returning On ?"
             value={search.returnDate}
             min={search.departDate ? parseISO(search.departDate) : undefined}
             onChange={(returnDate) => setSearch({ returnDate })}
-            className="h-auto border-b border-slate-200 pb-4 md:h-full"
+            className="col-span-full h-auto border-b border-slate-200 pb-4 md:h-full lg:col-span-1"
           />
         ) : null}
-        <div
-          className={cn(
-            'h-auto w-full border-b border-slate-200 pb-4 md:h-full',
-            search.tripType === 'roundtrip' && 'col-span-full lg:col-span-1',
-          )}
-        >
+        <div className="col-span-full h-auto w-full border-b border-slate-200 pb-4 md:h-full lg:col-span-1">
           <PassengerCabinField
             passengers={search.passengers}
             onPassengersChange={(passengers) => setSearch({ passengers })}
@@ -228,15 +230,15 @@ export function FlightSearchForm({ compact = false }: { compact?: boolean }) {
       onSubmit={onSubmit}
       className={cn(
         compact
-          ? 'rounded-md bg-white px-5 py-5 ring-1 ring-slate-200'
-          : '-mt-px rounded-b-md rounded-tr-md bg-white px-7 pb-6 pt-4 shadow-sm sm:pt-5 md:pl-12 md:pr-7',
+          ? 'rounded-md bg-white px-4 py-4 ring-1 ring-slate-200 sm:px-5 sm:py-5'
+          : '-mt-px rounded-b-2xl bg-white px-4 pt-4 pb-5 shadow-sm sm:rounded-b-md sm:rounded-tr-md sm:px-7 sm:pt-5 sm:pb-6 md:pr-7 md:pl-12',
       )}
     >
-      <div className="mb-5 flex flex-wrap items-center gap-4 sm:mb-6 sm:gap-6">
-        <div className="flex items-center gap-5 font-medium sm:gap-6 md:gap-10">
+      <div className="mb-4 flex flex-wrap items-center gap-3 sm:mb-6 sm:gap-6">
+        <div className="flex w-full min-w-0 flex-wrap items-center gap-x-4 gap-y-2 font-medium sm:w-auto sm:gap-6 md:gap-10">
           {tripTypes.map((type) => (
             <label key={type.id} className="flex cursor-pointer items-center gap-1 md:gap-3">
-              <span className="text-sm">{type.label}</span>
+              <span className="text-xs sm:text-sm">{type.label}</span>
               <button
                 type="button"
                 onClick={() =>
@@ -286,8 +288,8 @@ export function FlightSearchForm({ compact = false }: { compact?: boolean }) {
 
       <div className="space-y-2 sm:space-y-4">{fields}</div>
 
-      <div className="flex flex-col items-center justify-between gap-6 pt-6 sm:pt-[42px] md:flex-row md:gap-4">
-        <div className="flex items-center gap-6 md:gap-5">
+      <div className="flex flex-col items-stretch justify-between gap-4 pt-6 sm:items-center sm:gap-6 sm:pt-[42px] md:flex-row md:gap-4">
+        <div className="flex flex-col items-start gap-3 sm:flex-row sm:items-center sm:gap-6 md:gap-5">
           <label className="inline-flex cursor-pointer items-center gap-3 text-xs font-normal text-naall-ink">
             My dates are flexible (+/- 3 days)
             <input
@@ -315,7 +317,7 @@ export function FlightSearchForm({ compact = false }: { compact?: boolean }) {
                   ],
                 })
               }}
-              className="inline-flex items-center gap-2 rounded-md border border-naall-navy px-4 py-2 text-xs font-medium text-naall-navy"
+              className="inline-flex w-full items-center justify-center gap-2 rounded-md border border-naall-navy px-4 py-2 text-xs font-medium text-naall-navy sm:w-auto"
             >
               <Plus className="size-4" />
               Add another destination
@@ -324,7 +326,7 @@ export function FlightSearchForm({ compact = false }: { compact?: boolean }) {
         </div>
         <button
           type="submit"
-          className="h-auto rounded-md bg-naall-navy px-5 py-3 text-xs font-semibold text-white hover:bg-naall-deep sm:px-10 sm:py-[18px] sm:text-base"
+          className="h-auto w-full rounded-md bg-naall-navy px-5 py-3 text-sm font-semibold text-white hover:bg-naall-deep sm:w-auto sm:px-10 sm:py-[18px] sm:text-base"
         >
           Find Flight
         </button>
@@ -336,7 +338,7 @@ export function FlightSearchForm({ compact = false }: { compact?: boolean }) {
   if (compact) return formBody
 
   return (
-    <div className="mx-auto max-w-7xl pb-14 sm:mt-10 xl:max-w-full">
+    <div className="mx-auto max-w-7xl pb-10 sm:mt-10 sm:pb-14 xl:max-w-full">
       <SearchTabs />
       {formBody}
     </div>

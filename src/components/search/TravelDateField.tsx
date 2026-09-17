@@ -25,7 +25,7 @@ export function TravelDateField({ label, value, min, onChange, className }: Trav
   }, [])
 
   return (
-    <div ref={rootRef} className={cn('relative flex h-full min-w-0 cursor-pointer items-center', className)}>
+    <div ref={rootRef} className={cn('relative flex min-h-0 min-w-0 cursor-pointer items-center lg:h-full', className)}>
       <button
         type="button"
         onClick={() => setOpen((current) => !current)}
@@ -33,7 +33,7 @@ export function TravelDateField({ label, value, min, onChange, className }: Trav
       >
         <span className="mb-1 text-xs font-light text-slate-500">{label}</span>
         <span className="space-y-0.5 sm:space-y-1">
-          <span className="block text-base font-bold text-naall-ink sm:text-xl">
+          <span className="block truncate text-base font-bold text-naall-ink sm:text-xl">
             {selected ? format(selected, 'd MMM, yyyy') : 'Select date'}
           </span>
           <span className="block text-xs font-light text-slate-500 sm:text-sm">
@@ -42,7 +42,7 @@ export function TravelDateField({ label, value, min, onChange, className }: Trav
         </span>
       </button>
       {open ? (
-        <div className="absolute z-40 mt-2 rounded-md border border-slate-200 bg-white p-3 shadow-xl">
+        <div className="absolute top-full left-0 z-40 mt-2 w-full max-w-full overflow-x-auto rounded-md border border-slate-200 bg-white p-2 shadow-xl sm:w-max sm:p-3">
           <DayPicker
             mode="single"
             selected={selected}

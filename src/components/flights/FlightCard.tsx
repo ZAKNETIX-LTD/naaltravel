@@ -29,7 +29,7 @@ function Itinerary({
       {label ? <p className="mb-2 text-xs font-semibold uppercase tracking-wide text-slate-500">{label}</p> : null}
       <div className="flex items-center gap-3">
         <div>
-          <p className="text-2xl font-bold text-naall-ink">{formatTime(first.departAt)}</p>
+          <p className="text-xl font-bold text-naall-ink sm:text-2xl">{formatTime(first.departAt)}</p>
           <p className="text-sm font-semibold text-naall-navy">{first.from.code}</p>
         </div>
         <div className="min-w-0 flex-1 px-2">
@@ -39,13 +39,13 @@ function Itinerary({
             <Plane className="size-4 text-naall-blue" />
             <span className="h-px flex-1 bg-slate-200" />
           </div>
-          <p className="text-center text-xs font-medium text-slate-600">
+          <p className="text-center text-[11px] font-medium leading-4 text-slate-600 sm:text-xs">
             {stopsLabel}
             {stops ? ` · via ${segments.slice(0, -1).map((segment) => segment.to.code).join(', ')}` : ''}
           </p>
         </div>
         <div className="text-right">
-          <p className="text-2xl font-bold text-naall-ink">{formatTime(last.arriveAt)}</p>
+          <p className="text-xl font-bold text-naall-ink sm:text-2xl">{formatTime(last.arriveAt)}</p>
           <p className="text-sm font-semibold text-naall-navy">{last.to.code}</p>
         </div>
       </div>

@@ -14,12 +14,12 @@ export function DestinationGrid() {
 
   return (
     <section className="mx-auto max-w-6xl px-4 py-14">
-      <div className="mb-8 flex flex-wrap items-end justify-between gap-3">
-        <div>
+      <div className="mb-8 flex min-w-0 flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-end sm:justify-between">
+        <div className="min-w-0">
           <p className="text-xs font-bold uppercase tracking-[0.18em] text-naall-gold">Cheap flights from Nigeria</p>
-          <h2 className="mt-2 text-3xl font-bold text-naall-navy">Where should we send you?</h2>
+          <h2 className="mt-2 text-2xl font-bold text-naall-navy sm:text-3xl">Where should we send you?</h2>
         </div>
-        <p className="max-w-md text-sm text-slate-500">
+        <p className="w-full min-w-0 max-w-md text-sm text-slate-500">
           Tap a city to fill the search with Lagos as origin. Sample starting fares — live inventory comes next.
         </p>
       </div>

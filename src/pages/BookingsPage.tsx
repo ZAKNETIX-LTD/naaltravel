@@ -29,7 +29,7 @@ export function BookingsPage() {
 
   return (
     <div className="mx-auto max-w-4xl px-4 py-10">
-      <h1 className="text-3xl font-bold text-naall-navy">My Bookings</h1>
+      <h1 className="text-2xl font-bold text-naall-navy sm:text-3xl">My Bookings</h1>
       <p className="mt-2 text-slate-600">View, track and manage bookings saved on this device.</p>
 
       <form onSubmit={onLookup} className="mt-8 rounded-3xl bg-white p-5 shadow-sm ring-1 ring-slate-200">

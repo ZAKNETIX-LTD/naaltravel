@@ -22,7 +22,7 @@ export function WhyNaall() {
   return (
     <section className="bg-white">
       <div className="mx-auto max-w-6xl px-4 py-14">
-        <h2 className="mb-8 text-3xl font-bold text-naall-navy">Built like a serious OTA. Branded like NAALL.</h2>
+        <h2 className="mb-8 text-2xl font-bold text-naall-navy sm:text-3xl">Built like a serious OTA. Branded like NAALL.</h2>
         <div className="grid gap-5 md:grid-cols-3">
           {items.map((item) => (
             <article key={item.title} className="rounded-3xl bg-naall-mist p-6">

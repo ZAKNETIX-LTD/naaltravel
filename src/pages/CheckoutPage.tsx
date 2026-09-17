@@ -220,7 +220,7 @@ export function CheckoutPage() {
 
         <button
           type="submit"
-          className="rounded-xl bg-naall-gold px-6 py-3 text-sm font-bold text-naall-deep hover:bg-naall-gold-light"
+          className="w-full rounded-xl bg-naall-gold px-6 py-3 text-sm font-bold text-naall-deep hover:bg-naall-gold-light sm:w-auto"
         >
           Confirm booking
         </button>

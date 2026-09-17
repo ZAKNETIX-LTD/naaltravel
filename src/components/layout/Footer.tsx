@@ -6,13 +6,13 @@ import { NewsletterForm } from '../home/NewsletterForm'
 export function Footer() {
   return (
     <footer className="mt-auto bg-naall-deep text-white">
-      <div className="mx-auto grid max-w-6xl gap-10 px-4 py-12 lg:grid-cols-[1.3fr_1fr_1fr_1.2fr]">
-        <div>
-          <img src={logo} alt={brand.name} className="mb-4 h-16 w-auto rounded-xl bg-white p-2" />
+      <div className="mx-auto grid max-w-6xl grid-cols-2 gap-8 px-4 py-10 lg:grid-cols-[1.3fr_1fr_1fr_1.2fr] lg:gap-10 lg:py-12">
+        <div className="col-span-2 min-w-0 lg:col-span-1">
+          <img src={logo} alt={brand.name} className="mb-4 h-12 w-auto rounded-xl bg-white p-2 sm:h-16" />
           <p className="font-display text-lg italic text-naall-gold-light">{brand.tagline}</p>
           <p className="mt-3 text-sm text-white/70">RC {brand.rc}</p>
         </div>
-        <div>
+        <div className="min-w-0">
           <h2 className="mb-3 text-xs font-bold uppercase tracking-[0.16em] text-naall-gold">Book</h2>
           <ul className="space-y-2 text-sm text-white/80">
             <li>
@@ -37,7 +37,7 @@ export function Footer() {
             </li>
           </ul>
         </div>
-        <div>
+        <div className="min-w-0">
           <h2 className="mb-3 text-xs font-bold uppercase tracking-[0.16em] text-naall-gold">Company</h2>
           <ul className="space-y-2 text-sm text-white/80">
             <li>
@@ -62,7 +62,7 @@ export function Footer() {
             </li>
           </ul>
         </div>
-        <div>
+        <div className="col-span-2 min-w-0 lg:col-span-1">
           <h2 className="mb-3 text-xs font-bold uppercase tracking-[0.16em] text-naall-gold">Travel ideas</h2>
           <p className="mb-3 text-sm text-white/75">
             Enter your email and we will send destination deals your way.
@@ -70,7 +70,7 @@ export function Footer() {
           <NewsletterForm dark />
         </div>
       </div>
-      <div className="border-t border-white/10 py-4 text-center text-xs text-white/50">
+      <div className="border-t border-white/10 px-4 py-4 pb-[max(1rem,env(safe-area-inset-bottom))] text-center text-xs text-white/50">
         © {new Date().getFullYear()} {brand.name}. All rights reserved.
       </div>
     </footer>

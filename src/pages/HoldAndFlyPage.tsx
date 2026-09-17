@@ -3,9 +3,9 @@ import { brand } from '../lib/brand'
 
 export function HoldAndFlyPage() {
   return (
-    <div className="mx-auto max-w-3xl px-4 py-12">
+    <div className="mx-auto min-w-0 max-w-3xl px-4 py-12">
       <p className="text-xs font-bold uppercase tracking-[0.18em] text-naall-gold">{brand.holdAndFly}</p>
-      <h1 className="mt-2 text-4xl font-bold text-naall-navy">Reserve the fare. Finish paying before you fly.</h1>
+      <h1 className="mt-2 text-3xl font-bold text-naall-navy sm:text-4xl">Reserve the fare. Finish paying before you fly.</h1>
       <p className="mt-4 text-lg leading-8 text-slate-600">
         {brand.holdAndFly} is NAALL’s instalment path for eligible refundable tickets: {brand.holdDepositPercent}%
         deposit now, balance at least {brand.holdBalanceDays} days before departure.

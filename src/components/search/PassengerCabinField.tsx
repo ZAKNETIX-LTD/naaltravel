@@ -26,7 +26,7 @@ function Stepper({
   onChange: (value: number) => void
 }) {
   return (
-    <div className="flex items-center justify-between gap-x-11 p-3 hover:bg-slate-50">
+    <div className="flex items-center justify-between gap-x-4 p-3 hover:bg-slate-50 sm:gap-x-11">
       <div>
         <p className="text-lg font-semibold text-naall-ink">{label}</p>
         <p className="text-sm font-light text-slate-500">{hint}</p>
@@ -78,7 +78,7 @@ export function PassengerCabinField({ passengers, onPassengersChange, className 
   }, [])
 
   return (
-    <div ref={rootRef} className={cn('relative flex h-full min-w-0 cursor-pointer items-center', className)}>
+    <div ref={rootRef} className={cn('relative flex min-h-0 min-w-0 cursor-pointer items-center lg:h-full', className)}>
       <button
         type="button"
         onClick={() => setOpen((value) => !value)}
@@ -86,14 +86,14 @@ export function PassengerCabinField({ passengers, onPassengersChange, className 
       >
         <span className="mb-1 text-xs font-light text-slate-500">Passenger ?</span>
         <span className="space-y-0.5 sm:space-y-1">
-          <span className="block text-base font-bold text-naall-ink sm:text-xl">
+          <span className="block truncate text-base font-bold text-naall-ink sm:text-xl">
             {total} Passenger{total === 1 ? '' : 's'}
           </span>
           <span className="block text-xs font-light text-slate-500 sm:text-sm">{passengerHint(passengers)}</span>
         </span>
       </button>
       {open ? (
-        <div className="absolute right-0 z-40 mt-2 w-72 rounded-md border border-slate-200 bg-white shadow-xl">
+        <div className="absolute top-full left-0 z-40 mt-2 w-full max-w-[min(18rem,calc(100vw-1.5rem))] rounded-md border border-slate-200 bg-white shadow-xl sm:right-0 sm:left-auto sm:w-72">
           <Stepper
             label="Adults"
             hint="12+ years"

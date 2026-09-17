@@ -133,9 +133,9 @@ export function SearchResultsPage() {
       : inbound?.id
 
   return (
-    <div className="mx-auto max-w-6xl px-4 py-8">
-      <div className="mb-6 rounded-3xl border border-slate-200 bg-white p-4 shadow-sm">
-        <div className="flex flex-wrap items-center justify-between gap-3">
+    <div className="mx-auto max-w-6xl px-4 py-6 sm:py-8">
+      <div className="mb-6 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm sm:rounded-3xl">
+        <div className="flex min-w-0 flex-wrap items-center justify-between gap-3">
           <div>
             <p className="text-lg font-bold text-naall-ink">
               {originCity} → {destCity}
@@ -213,7 +213,7 @@ export function SearchResultsPage() {
 
       <div className="mb-4 flex flex-wrap items-end justify-between gap-3">
         <div>
-          <h1 className="text-2xl font-bold text-naall-navy">{heading}</h1>
+          <h1 className="text-xl font-bold text-naall-navy sm:text-2xl">{heading}</h1>
           {query.data?.officeId ? (
             <p className="mt-1 text-xs text-slate-500">Live Amadeus test · office {query.data.officeId}</p>
           ) : null}
@@ -245,7 +245,7 @@ export function SearchResultsPage() {
       </div>
 
       <div className="grid gap-8 lg:grid-cols-[1fr_280px]">
-        <div className="space-y-3">
+        <div className="max-lg:pb-40 space-y-3">
           {multiDone ? (
             <p className="rounded-2xl bg-white p-6 text-naall-navy">
               Every leg is selected. Continue to checkout when you are ready.
@@ -277,51 +277,55 @@ export function SearchResultsPage() {
           ))}
         </div>
 
-        <aside className="h-fit rounded-3xl border border-slate-200 bg-white p-5 lg:sticky lg:top-28">
-          <h2 className="mb-3 font-bold text-naall-navy">Trip summary</h2>
-          {isMulti ? (
-            search.legs?.map((leg, index) => (
-              <p key={index} className="mt-2 text-sm text-slate-600">
-                {leg.from?.code} → {leg.to?.code}:{' '}
-                {selectedLegs[index]
-                  ? `${selectedLegs[index].airline.name} · ${formatMoney(selectedLegs[index].price, selectedLegs[index].currency)}`
-                  : 'Not selected'}
+        <aside className="h-fit rounded-3xl border border-slate-200 bg-white p-5 max-lg:fixed max-lg:inset-x-0 max-lg:bottom-0 max-lg:z-40 max-lg:rounded-none max-lg:rounded-t-2xl max-lg:border-x-0 max-lg:border-t max-lg:p-4 max-lg:pb-[max(1rem,env(safe-area-inset-bottom))] max-lg:shadow-[0_-8px_30px_rgba(11,31,74,0.12)] lg:sticky lg:top-28">
+          <div className="flex items-end justify-between gap-3 lg:block">
+            <div className="min-w-0">
+              <h2 className="mb-1 font-bold text-naall-navy lg:mb-3">Trip summary</h2>
+              {isMulti ? (
+                search.legs?.map((leg, index) => (
+                  <p key={index} className="mt-2 hidden text-sm text-slate-600 lg:block">
+                    {leg.from?.code} → {leg.to?.code}:{' '}
+                    {selectedLegs[index]
+                      ? `${selectedLegs[index].airline.name} · ${formatMoney(selectedLegs[index].price, selectedLegs[index].currency)}`
+                      : 'Not selected'}
+                  </p>
+                ))
+              ) : (
+                <>
+                  <p className="hidden text-sm text-slate-600 lg:block">
+                    Outbound:{' '}
+                    {outbound
+                      ? `${outbound.airline.name} · ${formatMoney(outbound.price, outbound.currency)}`
+                      : 'Not selected'}
+                  </p>
+                  {needsReturn ? (
+                    <p className="mt-2 hidden text-sm text-slate-600 lg:block">
+                      Return:{' '}
+                      {inbound
+                        ? inbound.price === 0
+                          ? `${inbound.airline.name} · included`
+                          : `${inbound.airline.name} · ${formatMoney(inbound.price, inbound.currency)}`
+                        : 'Not selected'}
+                    </p>
+                  ) : null}
+                </>
+              )}
+              <p className="text-xl font-bold text-naall-navy lg:mt-4 lg:text-2xl">{formatMoney(total, fareCurrency)}</p>
+              <p className="hidden text-xs text-slate-500 lg:block">
+                {fareCurrency && fareCurrency !== 'NGN'
+                  ? `Amadeus test total in ${fareCurrency}, for all passengers.`
+                  : 'Includes all passengers in this search'}
               </p>
-            ))
-          ) : (
-            <>
-              <p className="text-sm text-slate-600">
-                Outbound:{' '}
-                {outbound
-                  ? `${outbound.airline.name} · ${formatMoney(outbound.price, outbound.currency)}`
-                  : 'Not selected'}
-              </p>
-              {needsReturn ? (
-                <p className="mt-2 text-sm text-slate-600">
-                  Return:{' '}
-                  {inbound
-                    ? inbound.price === 0
-                      ? `${inbound.airline.name} · included`
-                      : `${inbound.airline.name} · ${formatMoney(inbound.price, inbound.currency)}`
-                    : 'Not selected'}
-                </p>
-              ) : null}
-            </>
-          )}
-          <p className="mt-4 text-2xl font-bold text-naall-navy">{formatMoney(total, fareCurrency)}</p>
-          <p className="text-xs text-slate-500">
-            {fareCurrency && fareCurrency !== 'NGN'
-              ? `Amadeus test total in ${fareCurrency}, for all passengers.`
-              : 'Includes all passengers in this search'}
-          </p>
-          <button
-            type="button"
-            disabled={!canContinue}
-            onClick={() => navigate('/checkout')}
-            className="mt-4 w-full rounded-xl bg-naall-gold py-2.5 text-sm font-bold text-naall-deep disabled:cursor-not-allowed disabled:opacity-50"
-          >
-            Continue to checkout
-          </button>
+            </div>
+            <button
+              type="button"
+              disabled={!canContinue}
+              onClick={() => navigate('/checkout')}
+              className="shrink-0 rounded-xl bg-naall-gold px-4 py-2.5 text-sm font-bold text-naall-deep disabled:cursor-not-allowed disabled:opacity-50 lg:mt-4 lg:w-full"
+            >
+              Continue
+            </button>
+          </div>
         </aside>
       </div>
     </div>

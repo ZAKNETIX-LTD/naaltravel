@@ -26,7 +26,7 @@ export function HoldAndFlyBanner() {
       <div className="mx-auto grid max-w-6xl items-center gap-10 px-4 py-14 lg:grid-cols-[1.1fr_1fr]">
         <div>
           <p className="text-xs font-bold uppercase tracking-[0.2em] text-naall-gold">{brand.holdAndFly}</p>
-          <h2 className="mt-3 font-display text-4xl italic leading-tight">Book now. Pay the rest before departure.</h2>
+          <h2 className="mt-3 font-display text-3xl italic leading-tight sm:text-4xl">Book now. Pay the rest before departure.</h2>
           <p className="mt-4 max-w-xl text-white/80">
             Flexible travel money for Nigeria — without pretending every cheap fare can be split. Eligible refundable
             tickets only.

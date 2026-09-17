@@ -11,7 +11,7 @@ export function ContactPage() {
 
   return (
     <div className="mx-auto max-w-xl px-4 py-12">
-      <h1 className="text-4xl font-bold text-naall-navy">Contact us</h1>
+      <h1 className="text-3xl font-bold text-naall-navy sm:text-4xl">Contact us</h1>
       <p className="mt-3 text-slate-600">
         Write the {brand.shortName} desk. This demo stores the message on-screen until a live mailbox is connected.
       </p>

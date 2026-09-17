@@ -1,4 +1,5 @@
 import type { Airport, FlightOffer, FlightSearch } from '../types/flight'
+import { mapTravelpayoutsPlaces, travelpayoutsPlacesUrl } from './places'
 
 export type FlightSearchResponse = {
   offers: FlightOffer[]
@@ -36,6 +37,12 @@ export async function fetchFlightOffers(
 export async function fetchAirports(query: string): Promise<Airport[]> {
   const q = query.trim()
   if (q.length < 2) return []
+  try {
+    const response = await fetch(travelpayoutsPlacesUrl(q))
+    if (response.ok) return mapTravelpayoutsPlaces(await response.json())
+  } catch {
+    // Browser blocked or offline — try the local proxy next.
+  }
   const response = await fetch(`/api/airports?q=${encodeURIComponent(q)}`)
   if (!response.ok) throw new Error(await readError(response))
   const body = (await response.json()) as { airports?: Airport[] }

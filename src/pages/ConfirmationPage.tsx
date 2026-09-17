@@ -23,10 +23,10 @@ export function ConfirmationPage() {
 
   return (
     <div className="mx-auto max-w-2xl px-4 py-12">
-      <div className="rounded-3xl border border-slate-200 bg-white p-8 text-center shadow-sm">
+      <div className="rounded-3xl border border-slate-200 bg-white p-5 text-center shadow-sm sm:p-8">
         <CircleCheck className="mx-auto mb-4 size-12 text-emerald-600" />
         <p className="text-sm font-semibold uppercase tracking-wide text-naall-gold">Booking confirmed</p>
-        <h1 className="mt-2 text-3xl font-bold text-naall-navy">{booking.reference}</h1>
+        <h1 className="mt-2 text-2xl font-bold text-naall-navy sm:text-3xl">{booking.reference}</h1>
         <p className="mt-3 text-slate-600">
           {brand.shortName} has reserved this itinerary for {booking.passengers.length} passenger
           {booking.passengers.length > 1 ? 's' : ''}.

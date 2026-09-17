@@ -15,18 +15,43 @@
 
 html {
   font-family: var(--font-sans);
+  overflow-x: hidden;
+  overflow-wrap: break-word;
+  max-width: 100%;
 }
 
 body {
   margin: 0;
-  min-width: 320px;
+  min-width: 0;
+  max-width: 100%;
   color: var(--color-naall-ink);
   background: var(--color-naall-mist);
+  overflow-x: hidden;
+}
+
+#root {
+  min-width: 0;
+  max-width: 100%;
+  overflow-x: hidden;
+}
+
+#root .flex,
+#root .inline-flex,
+#root .grid {
+  min-width: 0;
 }
 
 .rdp-root {
   --rdp-accent-color: #003087;
   --rdp-accent-background-color: #e8f0ff;
+}
+
+@media (max-width: 639px) {
+  .rdp-root {
+    --rdp-day-width: 2.15rem;
+    --rdp-day-height: 2.15rem;
+    font-size: 0.875rem;
+  }
 }
 
 button,

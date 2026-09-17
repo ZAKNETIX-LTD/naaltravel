@@ -15,13 +15,13 @@ export function LoginPage() {
   }
 
   return (
-    <div className="mx-auto max-w-md px-4 py-16">
+    <div className="mx-auto max-w-md px-4 py-10 sm:py-16">
       <p className="text-xs font-bold uppercase tracking-[0.18em] text-naall-gold">NAALL account</p>
       <h1 className="mt-2 text-3xl font-bold text-naall-navy">Login</h1>
-      <p className="mt-2 text-sm text-slate-600">
+      <p className="mt-2 text-sm leading-6 text-slate-600">
         This demo keeps your session on this device only. A live agency login will sit here later.
       </p>
-      <form onSubmit={onSubmit} className="mt-8 space-y-4 rounded-3xl bg-white p-6 shadow-sm ring-1 ring-slate-200">
+      <form onSubmit={onSubmit} className="mt-8 space-y-4 rounded-3xl bg-white p-5 shadow-sm ring-1 ring-slate-200 sm:p-6">
         <label className="block text-sm font-medium text-slate-600">
           Full name
           <input

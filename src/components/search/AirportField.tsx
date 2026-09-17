@@ -65,7 +65,7 @@ export function AirportField({ label, value, exclude, onChange, className }: Air
   }, [open, q])
 
   return (
-    <div ref={rootRef} className={cn('relative flex h-full min-w-0 cursor-pointer items-center', className)}>
+    <div ref={rootRef} className={cn('relative flex min-h-0 min-w-0 cursor-pointer items-center lg:h-full', className)}>
       <button
         type="button"
         onClick={() => setOpen(true)}
@@ -73,14 +73,14 @@ export function AirportField({ label, value, exclude, onChange, className }: Air
       >
         <span className="mb-1 text-xs font-light text-slate-500">{label}</span>
         <span className="space-y-0.5 sm:space-y-1">
-          <span className="block text-base font-bold text-naall-ink sm:text-xl">
+          <span className="block truncate text-base font-bold text-naall-ink sm:text-xl">
             {value ? `${value.city} (${value.code})` : 'Select location'}
           </span>
-          {value ? <span className="block text-xs font-light text-slate-500 sm:text-sm">{value.name}</span> : null}
+          {value ? <span className="block truncate text-xs font-light text-slate-500 sm:text-sm">{value.name}</span> : null}
         </span>
       </button>
       {open ? (
-        <div className="absolute left-0 top-full z-40 mt-1 w-80 rounded-md border border-slate-200 bg-white shadow-xl">
+        <div className="absolute top-full left-0 z-40 mt-1 w-[min(20rem,calc(100vw-1.5rem))] max-w-[calc(100vw-1.5rem)] rounded-md border border-slate-200 bg-white shadow-xl">
           <div className="relative border-b p-3">
             <input
               ref={inputRef}
