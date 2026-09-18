@@ -40,6 +40,7 @@ export type FlightOffer = {
   refundable: boolean
   segments: FlightSegment[]
   returnSegments?: FlightSegment[]
+  raw?: Record<string, unknown>
 }
 
 export type MultiCityLeg = {

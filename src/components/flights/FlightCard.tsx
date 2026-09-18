@@ -88,7 +88,7 @@ export function FlightCard({ offer, selected, onSelect }: FlightCardProps) {
                 : ''}{' '}
               · {cabinLabel(offer.cabin)}
               {offer.refundable ? ' · Hold & Fly eligible' : ''}
-              {offer.source === 'amadeus' ? ' · Amadeus test' : ''}
+              {offer.source === 'amadeus' ? ' · Live fare' : ''}
             </p>
           </div>
         </div>
@@ -124,8 +124,8 @@ export function FlightCard({ offer, selected, onSelect }: FlightCardProps) {
           onClick={onSelect}
           className={
             selected
-              ? 'rounded-xl bg-naall-navy px-4 py-2 text-sm font-semibold text-white'
-              : 'rounded-xl bg-naall-gold px-4 py-2 text-sm font-semibold text-naall-deep hover:bg-naall-gold-light'
+              ? 'w-full rounded-xl bg-naall-navy px-4 py-3 text-sm font-semibold text-white sm:w-auto sm:py-2'
+              : 'w-full rounded-xl bg-naall-gold px-4 py-3 text-sm font-semibold text-naall-deep hover:bg-naall-gold-light sm:w-auto sm:py-2'
           }
         >
           {selected ? 'Selected' : 'Select'}

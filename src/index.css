@@ -48,8 +48,9 @@ body {
 
 @media (max-width: 639px) {
   .rdp-root {
-    --rdp-day-width: 2.15rem;
-    --rdp-day-height: 2.15rem;
+    --rdp-day-width: 2.55rem;
+    --rdp-day-height: 2.55rem;
+    width: 100%;
     font-size: 0.875rem;
   }
 }
@@ -59,6 +60,19 @@ input,
 select,
 textarea {
   font: inherit;
+}
+
+button,
+a {
+  touch-action: manipulation;
+}
+
+@media (max-width: 639px) {
+  input,
+  select,
+  textarea {
+    font-size: 16px;
+  }
 }
 
 @keyframes marquee {

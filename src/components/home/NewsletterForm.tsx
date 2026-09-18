@@ -14,7 +14,7 @@ export function NewsletterForm({ dark = false }: { dark?: boolean }) {
   }
 
   return (
-    <form onSubmit={onSubmit} className="flex gap-2">
+    <form onSubmit={onSubmit} className="flex min-w-0 gap-2">
       <input
         type="email"
         required

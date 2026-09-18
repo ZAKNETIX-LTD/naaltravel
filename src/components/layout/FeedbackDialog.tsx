@@ -17,8 +17,8 @@ export function FeedbackDialog({ open, onClose }: FeedbackDialogProps) {
   }
 
   return (
-    <div className="fixed inset-0 z-[60] flex items-end justify-center bg-naall-deep/40 p-3 sm:items-center sm:p-4">
-      <div className="w-full max-w-md rounded-t-3xl bg-white p-5 shadow-2xl sm:rounded-3xl sm:p-6">
+    <div className="fixed inset-0 z-[60] flex items-end justify-center bg-naall-deep/40 p-0 sm:items-center sm:p-4">
+      <div className="w-full max-w-md rounded-t-3xl bg-white p-5 pb-[max(1.25rem,env(safe-area-inset-bottom))] shadow-2xl sm:rounded-3xl sm:p-6 sm:pb-6">
         <div className="mb-4 flex min-w-0 items-start justify-between gap-4">
           <div>
             <p className="text-xs font-bold uppercase tracking-[0.18em] text-naall-gold">NAALL desk</p>

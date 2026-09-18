@@ -21,10 +21,10 @@ export function ContactPage() {
         </p>
       ) : (
         <form onSubmit={onSubmit} className="mt-8 space-y-4 rounded-3xl bg-white p-6 shadow-sm ring-1 ring-slate-200">
-          <input required placeholder="Name" className="w-full rounded-xl border border-slate-200 px-3 py-2.5" />
-          <input required type="email" placeholder="Email" className="w-full rounded-xl border border-slate-200 px-3 py-2.5" />
-          <textarea required rows={5} placeholder="How can we help?" className="w-full rounded-xl border border-slate-200 px-3 py-2.5" />
-          <button type="submit" className="rounded-xl bg-naall-navy px-5 py-2.5 text-sm font-bold text-white">
+          <input required placeholder="Name" className="min-h-11 w-full rounded-xl border border-slate-200 px-3 py-3" />
+          <input required type="email" placeholder="Email" className="min-h-11 w-full rounded-xl border border-slate-200 px-3 py-3" />
+          <textarea required rows={5} placeholder="How can we help?" className="w-full rounded-xl border border-slate-200 px-3 py-3" />
+          <button type="submit" className="min-h-11 w-full rounded-xl bg-naall-navy px-5 py-3 text-sm font-bold text-white sm:w-auto">
             Send
           </button>
         </form>

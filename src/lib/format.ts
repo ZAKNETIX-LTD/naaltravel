@@ -18,6 +18,10 @@ export function formatShortDate(isoDate: string) {
   return format(parseISO(isoDate), 'd MMM')
 }
 
+export function formatDealDate(isoDate: string) {
+  return format(parseISO(isoDate), 'MMM d, yyyy')
+}
+
 export function formatTime(isoDateTime: string) {
   return format(parseISO(isoDateTime), 'HH:mm')
 }

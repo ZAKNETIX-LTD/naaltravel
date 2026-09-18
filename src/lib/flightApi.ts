@@ -34,6 +34,23 @@ export async function fetchFlightOffers(
   return (await response.json()) as FlightSearchResponse
 }
 
+export type FlightPriceResponse = {
+  offers: FlightOffer[]
+  total?: number
+  currency?: string
+  officeId?: string
+}
+
+export async function priceFlightOffers(flightOffers: unknown[]): Promise<FlightPriceResponse> {
+  const response = await fetch('/api/amadeus/price', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ flightOffers }),
+  })
+  if (!response.ok) throw new Error(await readError(response))
+  return (await response.json()) as FlightPriceResponse
+}
+
 export async function fetchAirports(query: string): Promise<Airport[]> {
   const q = query.trim()
   if (q.length < 2) return []
@@ -60,6 +77,7 @@ export function inboundFromOffer(offer: FlightOffer): FlightOffer | null {
   return {
     ...offer,
     id: `${offer.id}-return`,
+    raw: undefined,
     segments: offer.returnSegments,
     returnSegments: undefined,
     price: 0,

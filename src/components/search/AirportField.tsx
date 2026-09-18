@@ -3,6 +3,7 @@ import { searchAirports } from '../../data/airports'
 import { fetchAirports } from '../../lib/flightApi'
 import { cn } from '../../lib/cn'
 import type { Airport } from '../../types/flight'
+import { FieldSheet } from './FieldSheet'
 
 type AirportFieldProps = {
   label: string
@@ -80,17 +81,24 @@ export function AirportField({ label, value, exclude, onChange, className }: Air
         </span>
       </button>
       {open ? (
-        <div className="absolute top-full left-0 z-40 mt-1 w-[min(20rem,calc(100vw-1.5rem))] max-w-[calc(100vw-1.5rem)] rounded-md border border-slate-200 bg-white shadow-xl">
-          <div className="relative border-b p-3">
+        <FieldSheet
+          open={open}
+          title={label}
+          onClose={() => {
+            setOpen(false)
+            setQuery('')
+          }}
+        >
+          <div className="relative border-b border-slate-100 p-0 sm:p-3">
             <input
               ref={inputRef}
               value={query}
               onChange={(event) => setQuery(event.target.value)}
-              placeholder="Type airport name, city, or country…"
-              className="w-full rounded-md border border-slate-200 px-3 py-2 text-sm outline-none focus:ring-2 focus:ring-naall-navy"
+              placeholder="Type airport, city, or country"
+              className="w-full rounded-md border border-slate-200 px-3 py-3 text-base outline-none focus:ring-2 focus:ring-naall-navy sm:py-2 sm:text-sm"
             />
           </div>
-          <ul className="max-h-64 overflow-y-auto py-1">
+          <ul className="max-h-[50dvh] overflow-y-auto py-1 sm:max-h-64">
             {q.length < 2 ? (
               <li className="px-3 py-3 text-center text-sm text-slate-500">Type at least 2 letters</li>
             ) : loading && options.length === 0 ? (
@@ -121,7 +129,7 @@ export function AirportField({ label, value, exclude, onChange, className }: Air
               ))
             )}
           </ul>
-        </div>
+        </FieldSheet>
       ) : null}
     </div>
   )

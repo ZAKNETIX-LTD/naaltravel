@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { format, parseISO, startOfDay } from 'date-fns'
 import { DayPicker } from 'react-day-picker'
 import { cn } from '../../lib/cn'
+import { FieldSheet } from './FieldSheet'
 
 type TravelDateFieldProps = {
   label: string
@@ -42,7 +43,12 @@ export function TravelDateField({ label, value, min, onChange, className }: Trav
         </span>
       </button>
       {open ? (
-        <div className="absolute top-full left-0 z-40 mt-2 w-full max-w-full overflow-x-auto rounded-md border border-slate-200 bg-white p-2 shadow-xl sm:w-max sm:p-3">
+        <FieldSheet
+          open={open}
+          title={label}
+          onClose={() => setOpen(false)}
+          className="sm:w-max sm:max-w-[calc(100vw-1.5rem)] sm:p-3"
+        >
           <DayPicker
             mode="single"
             selected={selected}
@@ -53,7 +59,7 @@ export function TravelDateField({ label, value, min, onChange, className }: Trav
             }}
             disabled={{ before: min ?? startOfDay(new Date()) }}
           />
-        </div>
+        </FieldSheet>
       ) : null}
     </div>
   )

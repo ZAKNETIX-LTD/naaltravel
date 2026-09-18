@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { Link, NavLink, useLocation, useNavigate } from 'react-router-dom'
 import { Menu, X } from 'lucide-react'
 import logo from '../../assets/brand/logo.png'
@@ -23,6 +23,10 @@ export function Header() {
   const logout = useSessionStore((state) => state.logout)
   const [menuOpen, setMenuOpen] = useState(false)
   const [feedbackOpen, setFeedbackOpen] = useState(false)
+
+  useEffect(() => {
+    setMenuOpen(false)
+  }, [pathname])
 
   return (
     <header className="sticky top-0 z-50 w-full max-w-[100vw] bg-white pt-[env(safe-area-inset-top)]">
@@ -64,7 +68,7 @@ export function Header() {
             <button
               type="button"
               onClick={() => logout()}
-              className="rounded-md bg-naall-navy px-3 py-2 text-xs font-semibold whitespace-nowrap text-white sm:px-5 sm:py-2.5 sm:text-sm"
+              className="min-h-11 rounded-md bg-naall-navy px-3 py-2 text-xs font-semibold whitespace-nowrap text-white sm:min-h-0 sm:px-5 sm:py-2.5 sm:text-sm"
             >
               {user.name.split(' ')[0]}
             </button>
@@ -72,14 +76,14 @@ export function Header() {
             <button
               type="button"
               onClick={() => navigate('/login')}
-              className="rounded-md bg-naall-navy px-3 py-2 text-xs font-semibold whitespace-nowrap text-white sm:px-5 sm:py-2.5 sm:text-sm"
+              className="min-h-11 rounded-md bg-naall-navy px-3 py-2 text-xs font-semibold whitespace-nowrap text-white sm:min-h-0 sm:px-5 sm:py-2.5 sm:text-sm"
             >
               Login
             </button>
           )}
           <button
             type="button"
-            className="grid size-9 shrink-0 place-items-center sm:size-10 lg:hidden"
+            className="grid size-11 shrink-0 place-items-center lg:hidden"
             onClick={() => setMenuOpen((open) => !open)}
             aria-label="Menu"
             aria-expanded={menuOpen}
@@ -98,7 +102,7 @@ export function Header() {
               key={item.to}
               to={item.to}
               onClick={() => setMenuOpen(false)}
-              className="block rounded-xl px-2 py-3 text-sm font-medium text-slate-800"
+              className="block min-h-11 rounded-xl px-2 py-3 text-sm font-medium text-slate-800"
             >
               {item.label}
             </Link>

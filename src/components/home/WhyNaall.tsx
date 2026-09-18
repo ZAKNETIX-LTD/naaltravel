@@ -21,14 +21,20 @@ const items = [
 export function WhyNaall() {
   return (
     <section className="bg-white">
-      <div className="mx-auto max-w-6xl px-4 py-14">
-        <h2 className="mb-8 text-2xl font-bold text-naall-navy sm:text-3xl">Built like a serious OTA. Branded like NAALL.</h2>
-        <div className="grid gap-5 md:grid-cols-3">
-          {items.map((item) => (
-            <article key={item.title} className="rounded-3xl bg-naall-mist p-6">
-              <item.icon className="mb-4 size-6 text-naall-gold" />
-              <h3 className="text-lg font-bold text-naall-ink">{item.title}</h3>
-              <p className="mt-2 text-sm leading-6 text-slate-600">{item.copy}</p>
+      <div className="mx-auto w-full px-4 py-14 sm:px-6 md:w-[90%] md:px-0 md:py-16">
+        <h2 className="text-2xl font-bold text-naall-navy sm:text-3xl xl:text-[40px]">Why book with NAALL</h2>
+        <p className="mt-2 text-sm font-semibold text-slate-600 md:mt-3 md:text-lg">
+          A registered desk for local and long-haul tickets.
+        </p>
+        <div className="mt-8 grid gap-4 sm:grid-cols-2 md:mt-10 md:grid-cols-3 md:gap-6">
+          {items.map((item, index) => (
+            <article key={item.title} className="rounded-[10px] bg-[#f4f4f5] px-6 py-7 md:px-7 md:py-8">
+              <p className="text-sm font-bold text-naall-gold">0{index + 1}</p>
+              <div className="mt-4 grid size-11 place-items-center rounded-xl bg-naall-navy text-naall-gold">
+                <item.icon className="size-5" strokeWidth={2} />
+              </div>
+              <h3 className="mt-5 text-lg font-bold text-naall-ink md:text-xl">{item.title}</h3>
+              <p className="mt-2 text-sm leading-6 text-slate-600 md:text-[15px] md:leading-7">{item.copy}</p>
             </article>
           ))}
         </div>

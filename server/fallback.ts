@@ -62,4 +62,4 @@ export function mockOffersFromSearch(payload: SearchPayload): MappedOffer[] {
 }
 
 export const amadeusUnreachableWarning =
-  'Amadeus Self-Service (test.api.amadeus.com) was decommissioned on 17 Jul 2026, so the test host no longer resolves. Your key, secret and office KANN82109 are stored on the server. Set AMADEUS_BASE_URL to the Enterprise sandbox URL from the Amadeus portal to search live. Sample fares are shown until then.'
+  'Could not reach Amadeus production (travel.api.amadeus.com). Sample fares are shown because AMADEUS_FALLBACK_MOCK is true.'

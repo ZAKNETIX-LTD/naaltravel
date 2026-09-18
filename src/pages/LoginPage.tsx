@@ -28,7 +28,7 @@ export function LoginPage() {
             required
             value={name}
             onChange={(event) => setName(event.target.value)}
-            className="mt-1 w-full rounded-xl border border-slate-200 px-3 py-2.5"
+            className="mt-1 min-h-11 w-full rounded-xl border border-slate-200 px-3 py-3"
           />
         </label>
         <label className="block text-sm font-medium text-slate-600">
@@ -38,7 +38,7 @@ export function LoginPage() {
             type="email"
             value={email}
             onChange={(event) => setEmail(event.target.value)}
-            className="mt-1 w-full rounded-xl border border-slate-200 px-3 py-2.5"
+            className="mt-1 min-h-11 w-full rounded-xl border border-slate-200 px-3 py-3"
           />
         </label>
         <button type="submit" className="w-full rounded-xl bg-naall-navy py-2.5 text-sm font-bold text-white">

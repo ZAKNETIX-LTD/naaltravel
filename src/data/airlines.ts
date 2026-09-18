@@ -1,5 +1,9 @@
 import type { Airline } from '../types/flight'
 
+export function airlineByCode(code: string) {
+  return airlines.find((airline) => airline.code === code)
+}
+
 export const airlines: Airline[] = [
   { code: 'P4', name: 'Air Peace' },
   { code: 'QI', name: 'Ibom Air' },

@@ -39,7 +39,7 @@ export function BookingsPage() {
             <input
               value={reference}
               onChange={(event) => setReference(event.target.value)}
-              className="mt-1 w-full rounded-xl border border-slate-200 px-3 py-2.5"
+              className="mt-1 min-h-11 w-full rounded-xl border border-slate-200 px-3 py-3"
               required
             />
           </label>
@@ -48,7 +48,7 @@ export function BookingsPage() {
             <input
               value={firstName}
               onChange={(event) => setFirstName(event.target.value)}
-              className="mt-1 w-full rounded-xl border border-slate-200 px-3 py-2.5"
+              className="mt-1 min-h-11 w-full rounded-xl border border-slate-200 px-3 py-3"
             />
           </label>
         </div>

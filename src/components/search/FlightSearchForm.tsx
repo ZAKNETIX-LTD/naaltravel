@@ -269,7 +269,7 @@ export function FlightSearchForm({ compact = false }: { compact?: boolean }) {
           value={search.cabin}
           onChange={(event) => setSearch({ cabin: event.target.value as CabinClass })}
           aria-label="Select cabin class"
-          className="h-10 w-full rounded-md border border-slate-300 bg-white px-2 py-2 text-xs text-naall-ink lg:w-52"
+          className="h-11 w-full rounded-md border border-slate-300 bg-white px-3 py-2 text-base text-naall-ink lg:h-10 lg:w-52 lg:px-2 lg:text-xs"
         >
           {cabins.map((cabin) => (
             <option key={cabin} value={cabin}>

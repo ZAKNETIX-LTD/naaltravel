@@ -1,13 +1,14 @@
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { useForm, useFieldArray } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { Navigate, useNavigate } from 'react-router-dom'
 import { z } from 'zod'
 import { bookingReference, formatMoney } from '../lib/format'
 import { holdDeposit, offersTotal } from '../lib/pricing'
+import { priceFlightOffers } from '../lib/flightApi'
 import { brand } from '../lib/brand'
 import { useBookingStore } from '../store/bookingStore'
-import type { PassengerDetails, PassengerType } from '../types/flight'
+import type { FlightOffer, PassengerDetails, PassengerType } from '../types/flight'
 
 const passengerSchema = z.object({
   type: z.enum(['adult', 'child', 'infant']),
@@ -46,6 +47,19 @@ const typeLabel: Record<PassengerType, string> = {
   infant: 'Infant',
 }
 
+function rawOffersForPricing(flights: FlightOffer[]) {
+  const seen = new Set<string>()
+  const raws: unknown[] = []
+  for (const flight of flights) {
+    if (!flight.raw || flight.price === 0) continue
+    const key = String(flight.raw.id ?? flight.id)
+    if (seen.has(key)) continue
+    seen.add(key)
+    raws.push(flight.raw)
+  }
+  return raws
+}
+
 export function CheckoutPage() {
   const navigate = useNavigate()
   const search = useBookingStore((state) => state.search)
@@ -54,6 +68,11 @@ export function CheckoutPage() {
   const selectedLegs = useBookingStore((state) => state.selectedLegs)
   const addBooking = useBookingStore((state) => state.addBooking)
   const [holdAndFly, setHoldAndFly] = useState(false)
+  const [pricedTotal, setPricedTotal] = useState<number | null>(null)
+  const [pricedCurrency, setPricedCurrency] = useState<string | undefined>()
+  const [priceNote, setPriceNote] = useState('')
+  const [pricing, setPricing] = useState(false)
+  const [priceError, setPriceError] = useState('')
 
   const defaults = useMemo(
     () => ({
@@ -75,7 +94,41 @@ export function CheckoutPage() {
   const { fields } = useFieldArray({ control: form.control, name: 'passengers' })
 
   const isMulti = search.tripType === 'multicity'
-  const flights = isMulti ? selectedLegs : [outbound, inbound].filter((item): item is NonNullable<typeof item> => Boolean(item))
+  const flights = useMemo(
+    () =>
+      isMulti ? selectedLegs : [outbound, inbound].filter((item): item is NonNullable<typeof item> => Boolean(item)),
+    [isMulti, selectedLegs, outbound, inbound],
+  )
+
+  useEffect(() => {
+    const raws = rawOffersForPricing(flights)
+    if (raws.length === 0) return
+    let cancelled = false
+    setPricing(true)
+    setPriceError('')
+    const listed = offersTotal(search, flights)
+    priceFlightOffers(raws)
+      .then((result) => {
+        if (cancelled) return
+        setPricedTotal(result.total ?? null)
+        setPricedCurrency(result.currency)
+        if (result.total != null && listed > 0 && Math.abs(result.total - listed) >= 1) {
+          setPriceNote('The live fare changed on revalidation. The amount below is the current price.')
+        } else {
+          setPriceNote('')
+        }
+      })
+      .catch((error: Error) => {
+        if (cancelled) return
+        setPriceError(error.message || 'Could not revalidate this fare.')
+      })
+      .finally(() => {
+        if (!cancelled) setPricing(false)
+      })
+    return () => {
+      cancelled = true
+    }
+  }, [flights, search.passengers, search.tripType])
 
   if (isMulti) {
     if (selectedLegs.length !== (search.legs?.length ?? 0) || !selectedLegs[0]) {
@@ -100,7 +153,9 @@ export function CheckoutPage() {
   }
   const bookedOutbound = selectedOutbound
   const bookedInbound = selectedInbound
-  const total = offersTotal(search, isMulti ? selectedLegs : [outbound, inbound])
+  const listedTotal = offersTotal(search, isMulti ? selectedLegs : [outbound, inbound])
+  const total = pricedTotal ?? listedTotal
+  const fareCurrency = pricedCurrency ?? bookedOutbound.currency
   const canHold = flights.every((flight) => flight.refundable)
   const deposit = holdDeposit(total, brand.holdDepositPercent)
 
@@ -118,7 +173,7 @@ export function CheckoutPage() {
       contactPhone: values.contactPhone,
       passengers: values.passengers,
       total,
-      currency: bookedOutbound.currency,
+      currency: fareCurrency,
     })
     navigate(`/confirmation/${reference}`)
   }
@@ -134,7 +189,7 @@ export function CheckoutPage() {
               Email
               <input
                 type="email"
-                className="mt-1 w-full rounded-xl border border-slate-200 px-3 py-2 text-naall-ink"
+                className="mt-1 w-full min-h-11 rounded-xl border border-slate-200 px-3 py-3 text-naall-ink"
                 {...form.register('contactEmail')}
               />
               {form.formState.errors.contactEmail ? (
@@ -145,7 +200,7 @@ export function CheckoutPage() {
               Phone
               <input
                 type="tel"
-                className="mt-1 w-full rounded-xl border border-slate-200 px-3 py-2 text-naall-ink"
+                className="mt-1 w-full min-h-11 rounded-xl border border-slate-200 px-3 py-3 text-naall-ink"
                 {...form.register('contactPhone')}
               />
               {form.formState.errors.contactPhone ? (
@@ -165,21 +220,21 @@ export function CheckoutPage() {
               <label className="block text-sm font-medium text-slate-600">
                 First name
                 <input
-                  className="mt-1 w-full rounded-xl border border-slate-200 px-3 py-2 text-naall-ink"
+                  className="mt-1 w-full min-h-11 rounded-xl border border-slate-200 px-3 py-3 text-naall-ink"
                   {...form.register(`passengers.${index}.firstName`)}
                 />
               </label>
               <label className="block text-sm font-medium text-slate-600">
                 Last name
                 <input
-                  className="mt-1 w-full rounded-xl border border-slate-200 px-3 py-2 text-naall-ink"
+                  className="mt-1 w-full min-h-11 rounded-xl border border-slate-200 px-3 py-3 text-naall-ink"
                   {...form.register(`passengers.${index}.lastName`)}
                 />
               </label>
               <label className="block text-sm font-medium text-slate-600">
                 Gender
                 <select
-                  className="mt-1 w-full rounded-xl border border-slate-200 px-3 py-2 text-naall-ink"
+                  className="mt-1 w-full min-h-11 rounded-xl border border-slate-200 px-3 py-3 text-naall-ink"
                   {...form.register(`passengers.${index}.gender`)}
                 >
                   <option value="female">Female</option>
@@ -190,7 +245,7 @@ export function CheckoutPage() {
                 Date of birth
                 <input
                   type="date"
-                  className="mt-1 w-full rounded-xl border border-slate-200 px-3 py-2 text-naall-ink"
+                  className="mt-1 w-full min-h-11 rounded-xl border border-slate-200 px-3 py-3 text-naall-ink"
                   {...form.register(`passengers.${index}.dateOfBirth`)}
                 />
               </label>
@@ -208,7 +263,7 @@ export function CheckoutPage() {
             />
             <span>
               <span className="font-bold text-naall-navy">{brand.holdAndFly}</span>
-              {' — '}pay {formatMoney(deposit, bookedOutbound.currency)} now ({brand.holdDepositPercent}%) and the rest at
+              {' — '}pay {formatMoney(deposit, fareCurrency)} now ({brand.holdDepositPercent}%) and the rest at
               least {brand.holdBalanceDays} days before departure.
             </span>
           </label>
@@ -220,9 +275,10 @@ export function CheckoutPage() {
 
         <button
           type="submit"
-          className="w-full rounded-xl bg-naall-gold px-6 py-3 text-sm font-bold text-naall-deep hover:bg-naall-gold-light sm:w-auto"
+          disabled={pricing}
+          className="w-full rounded-xl bg-naall-gold px-6 py-3 text-sm font-bold text-naall-deep hover:bg-naall-gold-light disabled:cursor-not-allowed disabled:opacity-60 sm:w-auto"
         >
-          Confirm booking
+          {pricing ? 'Revalidating fare…' : 'Confirm booking'}
         </button>
       </form>
 
@@ -244,14 +300,17 @@ export function CheckoutPage() {
               </p>
             ))
           : null}
-        <p className="mt-4 text-2xl font-bold text-naall-navy">{formatMoney(total, bookedOutbound.currency)}</p>
+        <p className="mt-4 text-2xl font-bold text-naall-navy">{formatMoney(total, fareCurrency)}</p>
         {holdAndFly && canHold ? (
           <p className="mt-1 text-sm font-semibold text-naall-navy">
-            Due now {formatMoney(deposit, bookedOutbound.currency)}
+            Due now {formatMoney(deposit, fareCurrency)}
           </p>
         ) : null}
+        {pricing ? <p className="mt-2 text-xs text-slate-500">Revalidating the live Amadeus fare…</p> : null}
+        {priceNote ? <p className="mt-2 text-xs font-medium text-amber-800">{priceNote}</p> : null}
+        {priceError ? <p className="mt-2 text-xs text-red-600">{priceError}</p> : null}
         <p className="mt-2 text-xs text-slate-500">
-          Amadeus test fare. Checkout still stores the booking on this device — no live ticket is issued yet.
+          Live Amadeus fare. Ticketing is not enabled on this account — the reservation is saved on this device only.
         </p>
       </aside>
     </div>

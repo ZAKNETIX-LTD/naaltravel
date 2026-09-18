@@ -15,7 +15,7 @@ export function HotelsPage() {
             Discover the right <span className="text-naall-gold-light">hotel</span> with us
           </h1>
           <p className="mb-4 mt-2 text-sm italic text-white">Let’s find you the right place for a stay!</p>
-          <div className="mx-auto max-w-7xl pb-10 sm:mt-10 sm:pb-14 xl:max-w-full">
+          <div className="mx-auto max-w-7xl pb-16 sm:mt-10 sm:pb-14 xl:max-w-full">
             <SearchTabs />
             <div className="-mt-px rounded-b-2xl rounded-tr-none bg-white px-4 py-8 shadow-sm sm:rounded-b-md sm:rounded-tr-md sm:px-7 sm:py-12 md:pl-12 md:pr-7">
               <p className="text-xs font-bold uppercase tracking-[0.2em] text-naall-gold">Coming soon</p>

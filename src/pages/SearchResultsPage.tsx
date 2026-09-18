@@ -215,7 +215,7 @@ export function SearchResultsPage() {
         <div>
           <h1 className="text-xl font-bold text-naall-navy sm:text-2xl">{heading}</h1>
           {query.data?.officeId ? (
-            <p className="mt-1 text-xs text-slate-500">Live Amadeus test · office {query.data.officeId}</p>
+            <p className="mt-1 text-xs text-slate-500">Live Amadeus fares · office {query.data.officeId}</p>
           ) : null}
         </div>
         <div className="flex flex-wrap gap-2">
@@ -245,7 +245,7 @@ export function SearchResultsPage() {
       </div>
 
       <div className="grid gap-8 lg:grid-cols-[1fr_280px]">
-        <div className="max-lg:pb-40 space-y-3">
+        <div className="max-lg:pb-44 space-y-3">
           {multiDone ? (
             <p className="rounded-2xl bg-white p-6 text-naall-navy">
               Every leg is selected. Continue to checkout when you are ready.
@@ -254,17 +254,15 @@ export function SearchResultsPage() {
           {query.data?.warning ? (
             <p className="rounded-2xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-950">{query.data.warning}</p>
           ) : null}
-          {query.isLoading ? <p className="rounded-2xl bg-white p-6 text-slate-500">Finding live Amadeus fares…</p> : null}
+          {query.isLoading ? <p className="rounded-2xl bg-white p-6 text-slate-500">Finding live fares…</p> : null}
           {query.isError ? (
             <p className="rounded-2xl bg-white p-6 text-sm text-red-600">
-              {(query.error as Error).message || 'Amadeus search failed.'} The test catalogue is thin — try a documented
-              test pair such as MAD → JFK if Lagos routes return nothing.
+              {(query.error as Error).message || 'Amadeus search failed.'} Try another date or city pair.
             </p>
           ) : null}
           {!query.isLoading && !query.isError && !multiDone && offers.length === 0 ? (
             <p className="rounded-2xl bg-white p-6 text-sm text-slate-600">
-              Amadeus test returned no offers for this city pair and date. Try another date, or a test route such as
-              Madrid (MAD) to New York (JFK).
+              No offers for this city pair and date. Try another date, cabin, or nearby airport.
             </p>
           ) : null}
           {offers.map((offer) => (
@@ -313,7 +311,7 @@ export function SearchResultsPage() {
               <p className="text-xl font-bold text-naall-navy lg:mt-4 lg:text-2xl">{formatMoney(total, fareCurrency)}</p>
               <p className="hidden text-xs text-slate-500 lg:block">
                 {fareCurrency && fareCurrency !== 'NGN'
-                  ? `Amadeus test total in ${fareCurrency}, for all passengers.`
+                  ? `Live total in ${fareCurrency}, for all passengers.`
                   : 'Includes all passengers in this search'}
               </p>
             </div>
