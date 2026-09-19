@@ -11,7 +11,21 @@ export function formatMoney(amount: number, currency: string = brand.currency) {
 }
 
 export function formatDate(isoDate: string) {
-  return format(parseISO(isoDate), 'EEE d MMM yyyy')
+  if (!isoDate) return '—'
+  try {
+    const date = isoDate.length <= 10 ? parseISO(isoDate) : new Date(isoDate)
+    if (Number.isNaN(date.getTime())) return '—'
+    return format(date, 'EEE d MMM yyyy')
+  } catch {
+    return '—'
+  }
+}
+
+export function formatWhen(value?: string | Date | null) {
+  if (!value) return '—'
+  const date = typeof value === 'string' ? new Date(value) : value
+  if (Number.isNaN(date.getTime())) return '—'
+  return format(date, 'd MMM yyyy HH:mm')
 }
 
 export function formatShortDate(isoDate: string) {

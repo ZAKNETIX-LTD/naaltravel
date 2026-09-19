@@ -1,4 +1,23 @@
-import { Route, Routes } from 'react-router-dom'
+import { Navigate, Route, Routes } from 'react-router-dom'
+import { AdminGate } from './admin/AdminGate'
+import { AdminLayout } from './admin/AdminLayout'
+import { BookingDetailPage } from './admin/pages/BookingDetailPage'
+import { BookingsDeskPage } from './admin/pages/BookingsDeskPage'
+import { CommissionPage } from './admin/pages/CommissionPage'
+import { DeparturesPage } from './admin/pages/DeparturesPage'
+import { EnquiriesPage } from './admin/pages/EnquiriesPage'
+import { LogsPage } from './admin/pages/LogsPage'
+import { OverviewPage } from './admin/pages/OverviewPage'
+import { PaystackPage } from './admin/pages/PaystackPage'
+import { PromoPage } from './admin/pages/PromoPage'
+import { PushAlertsPage } from './admin/pages/PushAlertsPage'
+import { QueuePage } from './admin/pages/QueuePage'
+import { RefundsPage } from './admin/pages/RefundsPage'
+import { ReportsPage } from './admin/pages/ReportsPage'
+import { UmrahPackagesPage } from './admin/pages/UmrahPackagesPage'
+import { UnpaidLeadsPage } from './admin/pages/UnpaidLeadsPage'
+import { UsersPage } from './admin/pages/UsersPage'
+import { VisitorsPage } from './admin/pages/VisitorsPage'
 import { AppLayout } from './components/layout/AppLayout'
 import { AboutPage } from './pages/AboutPage'
 import { BookingsPage } from './pages/BookingsPage'
@@ -7,15 +26,37 @@ import { ConfirmationPage } from './pages/ConfirmationPage'
 import { ContactPage } from './pages/ContactPage'
 import { HoldAndFlyPage } from './pages/HoldAndFlyPage'
 import { HomePage } from './pages/HomePage'
-import { HotelsPage } from './pages/HotelsPage'
 import { LoginPage } from './pages/LoginPage'
 import { PrivacyPage } from './pages/PrivacyPage'
 import { SearchResultsPage } from './pages/SearchResultsPage'
 import { TermsPage } from './pages/TermsPage'
+import { UmrahPage } from './pages/UmrahPage'
 
 export default function App() {
   return (
     <Routes>
+      <Route path="/admin" element={<AdminGate />}>
+        <Route element={<AdminLayout />}>
+          <Route index element={<OverviewPage />} />
+          <Route path="queue" element={<QueuePage />} />
+          <Route path="bookings" element={<BookingsDeskPage />} />
+          <Route path="bookings/:id" element={<BookingDetailPage />} />
+          <Route path="departures" element={<DeparturesPage />} />
+          <Route path="refunds" element={<RefundsPage />} />
+          <Route path="reports" element={<ReportsPage />} />
+          <Route path="unpaid" element={<UnpaidLeadsPage />} />
+          <Route path="paystack" element={<PaystackPage />} />
+          <Route path="users" element={<UsersPage />} />
+          <Route path="visitors" element={<VisitorsPage />} />
+          <Route path="logs" element={<LogsPage />} />
+          <Route path="umrah" element={<UmrahPackagesPage />} />
+          <Route path="enquiries" element={<EnquiriesPage />} />
+          <Route path="promo" element={<PromoPage />} />
+          <Route path="push" element={<PushAlertsPage />} />
+          <Route path="commission" element={<CommissionPage />} />
+          <Route path="sabre" element={<Navigate to="/admin/queue" replace />} />
+        </Route>
+      </Route>
       <Route element={<AppLayout />}>
         <Route path="/" element={<HomePage />} />
         <Route path="/flights" element={<SearchResultsPage />} />
@@ -24,7 +65,8 @@ export default function App() {
         <Route path="/bookings" element={<BookingsPage />} />
         <Route path="/login" element={<LoginPage />} />
         <Route path="/hold-and-fly" element={<HoldAndFlyPage />} />
-        <Route path="/hotels" element={<HotelsPage />} />
+        <Route path="/umrah" element={<UmrahPage />} />
+        <Route path="/hotels" element={<Navigate to="/umrah" replace />} />
         <Route path="/who-we-are" element={<AboutPage />} />
         <Route path="/contact" element={<ContactPage />} />
         <Route path="/terms" element={<TermsPage />} />

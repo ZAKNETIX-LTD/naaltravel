@@ -9,9 +9,9 @@ export function AboutPage() {
         booking, clear NGN prices, and a desk you can come back to after you pay.
       </p>
       <p className="mt-4 leading-7 text-slate-600">
-        We arrange local and international tickets, and we are adding hotels, visa processing assistance and group
-        travel without burying the flight product. {brand.holdAndFly} is how we stretch payment on eligible refundable
-        fares — not on every promo ticket on the internet.
+        We arrange local and international tickets, Umrah packages, visa processing assistance and group travel without
+        burying the flight product. {brand.holdAndFly} is how we stretch payment on eligible refundable fares — not on
+        every promo ticket on the internet.
       </p>
     </div>
   )

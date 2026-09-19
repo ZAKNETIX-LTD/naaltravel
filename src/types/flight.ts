@@ -25,6 +25,26 @@ export type FlightSegment = {
   arriveAt: string
   durationMinutes: number
   flightNumber: string
+  airlineCode?: string
+  airlineName?: string
+  aircraft?: string
+  cabin?: CabinClass
+}
+
+export type FareRules = {
+  refundable?: boolean
+  changeable?: boolean
+  cancellationFee?: number
+  changeFee?: number
+  cancellationPolicy?: string
+  changePolicy?: string
+  validity?: string
+  fareBasis?: string
+  baggage?: {
+    handBaggage?: string
+    checkedBaggage?: string
+  }
+  restrictions?: string[]
 }
 
 export type FlightOffer = {
@@ -34,6 +54,7 @@ export type FlightOffer = {
   price: number
   currency?: string
   source?: 'amadeus' | 'mock'
+  sourceChannel?: 'GDS' | 'NDC'
   seatsLeft: number
   stops: number
   durationMinutes: number
@@ -41,6 +62,15 @@ export type FlightOffer = {
   segments: FlightSegment[]
   returnSegments?: FlightSegment[]
   raw?: Record<string, unknown>
+  airlineLogo?: string
+  flightNumber?: string
+  amadeusOfferId?: string
+  offerLeg?: 'outbound' | 'return' | 'leg'
+  legIndex?: number
+  fareRules?: FareRules
+  baseFare?: number
+  taxes?: number
+  classOfService?: string
 }
 
 export type MultiCityLeg = {
@@ -71,8 +101,15 @@ export type PassengerDetails = {
   type: PassengerType
   firstName: string
   lastName: string
+  middleName?: string
   gender: Gender
   dateOfBirth: string
+  nationality?: string
+  passportNumber?: string
+  passportExpiry?: string
+  idDocumentType?: string
+  idDocumentNumber?: string
+  idDocumentExpiry?: string
 }
 
 export type BookingRecord = {
@@ -88,4 +125,5 @@ export type BookingRecord = {
   passengers: PassengerDetails[]
   total: number
   currency?: string
+  pricedOffer?: unknown
 }

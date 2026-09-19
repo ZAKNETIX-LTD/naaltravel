@@ -1,14 +1,18 @@
-import { useEffect, useRef, useState } from 'react'
+import { useRef, useState } from 'react'
 import { Minus, Plus } from 'lucide-react'
-import { passengerTotal } from '../../lib/format'
+import { cabinLabel, passengerTotal } from '../../lib/format'
 import { cn } from '../../lib/cn'
-import type { PassengerCount } from '../../types/flight'
+import type { CabinClass, PassengerCount } from '../../types/flight'
 import { FieldSheet } from './FieldSheet'
 
 type PassengerFieldProps = {
   passengers: PassengerCount
   onPassengersChange: (passengers: PassengerCount) => void
   className?: string
+  compact?: boolean
+  variant?: 'default' | 'compact' | 'strip'
+  cabin?: CabinClass
+  onCabinChange?: (cabin: CabinClass) => void
 }
 
 function Stepper({
@@ -65,36 +69,74 @@ function passengerHint(passengers: PassengerCount) {
   return parts.join(', ') || 'Adult'
 }
 
-export function PassengerCabinField({ passengers, onPassengersChange, className }: PassengerFieldProps) {
+export function PassengerCabinField({
+  passengers,
+  onPassengersChange,
+  className,
+  compact = false,
+  variant,
+  cabin,
+  onCabinChange,
+}: PassengerFieldProps) {
   const [open, setOpen] = useState(false)
   const rootRef = useRef<HTMLDivElement>(null)
   const total = passengerTotal(passengers)
-
-  useEffect(() => {
-    const onPointerDown = (event: PointerEvent) => {
-      if (!rootRef.current?.contains(event.target as Node)) setOpen(false)
-    }
-    document.addEventListener('pointerdown', onPointerDown)
-    return () => document.removeEventListener('pointerdown', onPointerDown)
-  }, [])
+  const tone = variant ?? (compact ? 'compact' : 'default')
 
   return (
     <div ref={rootRef} className={cn('relative flex min-h-0 min-w-0 cursor-pointer items-center lg:h-full', className)}>
       <button
         type="button"
         onClick={() => setOpen((value) => !value)}
-        className="flex h-auto w-full flex-col items-start justify-start px-0 py-1 text-left sm:py-2"
+        className={cn(
+          'flex h-auto w-full min-w-0 text-left',
+          tone === 'strip' ? 'items-center gap-2 py-1' : 'flex-col items-start justify-start',
+          tone === 'compact' ? 'px-0 py-0.5' : tone === 'default' ? 'px-0 py-1 sm:py-2' : '',
+        )}
       >
-        <span className="mb-1 text-xs font-light text-slate-500">Passenger ?</span>
-        <span className="space-y-0.5 sm:space-y-1">
-          <span className="block truncate text-base font-bold text-naall-ink sm:text-xl">
-            {total} {total === 1 ? 'Passenger' : 'Passengers'}
-          </span>
-          <span className="block text-xs font-light text-slate-500 sm:text-sm">{passengerHint(passengers)}</span>
-        </span>
+        {tone === 'strip' ? (
+          <>
+            <span className="min-w-0">
+              <span className="block text-[10px] font-semibold tracking-[0.16em] text-slate-400">Travellers</span>
+              <span className="block truncate text-sm font-bold text-naall-ink">{total}</span>
+              <span className="block truncate text-xs text-slate-500">{cabin ? cabinLabel(cabin) : passengerHint(passengers)}</span>
+            </span>
+          </>
+        ) : (
+          <>
+            <span className={cn('text-xs font-light text-slate-500', compact ? 'mb-0.5' : 'mb-1')}>{compact ? 'Passengers' : 'Passenger ?'}</span>
+            <span className={cn(compact ? '' : 'space-y-0.5 sm:space-y-1')}>
+              <span className={cn('block truncate font-bold text-naall-ink', compact ? 'text-sm' : 'text-base sm:text-xl')}>
+                {total} {total === 1 ? 'Passenger' : 'Passengers'}
+              </span>
+              {compact ? null : <span className="block text-xs font-light text-slate-500 sm:text-sm">{passengerHint(passengers)}</span>}
+            </span>
+          </>
+        )}
       </button>
       {open ? (
-        <FieldSheet open={open} title="Passengers" onClose={() => setOpen(false)} className="sm:right-0 sm:left-auto sm:w-72">
+        <FieldSheet
+          open={open}
+          title="Passengers"
+          onClose={() => setOpen(false)}
+          anchorRef={rootRef}
+          align="end"
+          className="w-72"
+        >
+          {onCabinChange && cabin ? (
+            <label className="block px-3 pt-3 text-xs font-medium text-slate-500">
+              Cabin
+              <select
+                value={cabin}
+                onChange={(event) => onCabinChange(event.target.value as CabinClass)}
+                className="mt-1 h-10 w-full rounded-md border border-slate-200 px-2 text-sm text-naall-ink"
+              >
+                <option value="economy">Economy</option>
+                <option value="business">Business</option>
+                <option value="first">First</option>
+              </select>
+            </label>
+          ) : null}
           <Stepper
             label="Adults"
             hint="12+ years"

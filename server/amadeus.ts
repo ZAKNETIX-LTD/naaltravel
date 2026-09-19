@@ -23,6 +23,9 @@ export type SearchPayload = {
   legs: Array<{ from: SearchAirport | null; to: SearchAirport | null; date: string }>
   direction?: 'outbound' | 'inbound'
   legIndex?: number
+  max?: number
+  currencyCode?: string
+  rangeDays?: number
 }
 
 export type MappedSegment = {
@@ -85,6 +88,81 @@ export function hostBase(config: AmadeusEnv) {
 
 function placeholderAirport(code: string, city = code, country = ''): SearchAirport {
   return { code, city, name: code, country, lat: 0, lng: 0 }
+}
+
+function asAirport(value: unknown, fallbackCode = ''): SearchAirport | null {
+  if (value && typeof value === 'object' && 'code' in value && (value as SearchAirport).code) {
+    const airport = value as SearchAirport
+    return {
+      code: airport.code,
+      city: airport.city || airport.code,
+      name: airport.name || airport.code,
+      country: airport.country || '',
+      lat: Number(airport.lat || 0),
+      lng: Number(airport.lng || 0),
+      kind: airport.kind,
+    }
+  }
+  const code = String(value || fallbackCode || '').trim().toUpperCase()
+  return code ? placeholderAirport(code) : null
+}
+
+function tripTypeFrom(value: unknown): TripType {
+  const raw = String(value || 'oneway').toLowerCase()
+  if (raw === 'round-trip' || raw === 'roundtrip') return 'roundtrip'
+  if (raw === 'multi-city' || raw === 'multicity') return 'multicity'
+  return 'oneway'
+}
+
+function cabinFrom(value: unknown): Cabin {
+  const raw = String(value || 'economy').toLowerCase().replace('premium_economy', 'premium').replace('premium economy', 'premium')
+  if (raw === 'premium' || raw === 'business' || raw === 'first') return raw
+  return 'economy'
+}
+
+export function normalizeSearchPayload(body: Record<string, unknown>): SearchPayload {
+  const tripType = tripTypeFrom(body.tripType)
+  const passengersRaw = (body.passengers as SearchPayload['passengers'] | undefined) || {
+    adults: Number(body.adults || 1),
+    children: Number(body.children || 0),
+    infants: Number(body.infants || 0),
+  }
+  const originDestinations = (body.originDestinations as Array<Record<string, unknown>> | undefined) || []
+  const multiCity: Array<Record<string, unknown>> =
+    (body.multiCitySegments as Array<Record<string, unknown>> | undefined) ||
+    originDestinations.map((item) => ({
+      origin: item.originLocationCode || item.origin,
+      destination: item.destinationLocationCode || item.destination,
+      date: (item.departureDateTimeRange as { date?: string } | undefined)?.date || item.date,
+    }))
+  const legs =
+    Array.isArray(body.legs) && body.legs.length
+      ? (body.legs as SearchPayload['legs'])
+      : multiCity.map((item) => ({
+          from: asAirport(item.origin || item.from),
+          to: asAirport(item.destination || item.to),
+          date: String(item.date || item.departureDate || ''),
+        }))
+  return {
+    tripType,
+    from: asAirport(body.from) || asAirport(body.origin),
+    to: asAirport(body.to) || asAirport(body.destination),
+    departDate: String(body.departDate || body.departureDate || ''),
+    returnDate: String(body.returnDate || ''),
+    cabin: cabinFrom(body.cabin || body.cabinClass),
+    passengers: {
+      adults: Math.max(1, Number(passengersRaw.adults || 1)),
+      children: Math.max(0, Number(passengersRaw.children || 0)),
+      infants: Math.max(0, Number(passengersRaw.infants || 0)),
+    },
+    flexibleDates: Boolean(body.flexibleDates),
+    legs,
+    direction: body.direction === 'inbound' ? 'inbound' : 'outbound',
+    legIndex: body.legIndex != null ? Number(body.legIndex) : undefined,
+    max: body.max != null ? Number(body.max) : undefined,
+    currencyCode: body.currencyCode ? String(body.currencyCode) : undefined,
+    rangeDays: body.rangeDays != null ? Number(body.rangeDays) : undefined,
+  }
 }
 
 function durationToMinutes(value?: string) {
@@ -211,20 +289,17 @@ function travelersFrom(passengers: SearchPayload['passengers']) {
 
 function originDestinationsFrom(payload: SearchPayload) {
   if (payload.tripType === 'multicity') {
-    const index = payload.legIndex ?? 0
-    const leg = payload.legs[index]
-    if (!leg?.from || !leg.to || !leg.date) return []
-    return [
-      {
-        id: '1',
-        originLocationCode: leg.from.code,
-        destinationLocationCode: leg.to.code,
-        departureDateTimeRange: {
-          date: leg.date,
-          ...(payload.flexibleDates ? { dateWindow: 'I3D' } : {}),
-        },
+    const legs = (payload.legs || []).filter((leg) => leg?.from && leg.to && leg.date)
+    if (legs.length === 0) return []
+    return legs.map((leg, index) => ({
+      id: String(index + 1),
+      originLocationCode: leg.from!.code,
+      destinationLocationCode: leg.to!.code,
+      departureDateTimeRange: {
+        date: leg.date,
+        ...(payload.flexibleDates ? { dateWindow: 'I3D' } : {}),
       },
-    ]
+    }))
   }
 
   const origin = payload.direction === 'inbound' ? payload.to : payload.from
@@ -360,7 +435,7 @@ function searchBody(payload: SearchPayload, currency: string, sources: string[])
     travelers: travelersFrom(payload.passengers),
     sources,
     searchCriteria: {
-      maxFlightOffers: 30,
+      maxFlightOffers: Math.min(50, Math.max(1, payload.max || 50)),
       flightFilters: {
         cabinRestrictions: [
           {
@@ -388,8 +463,8 @@ export async function searchFlightOffers(config: AmadeusEnv, payload: SearchPayl
     throw new Error('Select departure, arrival and travel dates.')
   }
 
-  const currencies = [config.currency, config.currency === 'NGN' ? 'USD' : 'EUR'].filter(
-    (value, index, list) => list.indexOf(value) === index,
+  const currencies = [payload.currencyCode || config.currency, config.currency === 'NGN' ? 'USD' : 'EUR'].filter(
+    (value, index, list) => value && list.indexOf(value) === index,
   )
 
   let lastError = 'No flight offers returned.'
@@ -401,7 +476,14 @@ export async function searchFlightOffers(config: AmadeusEnv, payload: SearchPayl
       })
       if (result.ok) {
         const offers = mapOffers(result.json, payload.cabin)
-        return { offers, currency: offers[0]?.currency ?? currency, officeId: config.officeId, sources }
+        return {
+          data: result.json.data,
+          dictionaries: result.json.dictionaries,
+          offers,
+          currency: offers[0]?.currency ?? currency,
+          officeId: config.officeId,
+          sources,
+        }
       }
       lastError = amadeusError(result.json, `Amadeus search failed (${result.status})`)
       if (!/currency|source|ndc/i.test(lastError)) break
@@ -410,10 +492,17 @@ export async function searchFlightOffers(config: AmadeusEnv, payload: SearchPayl
   throw new Error(lastError)
 }
 
-export async function priceFlightOffers(config: AmadeusEnv, flightOffers: unknown[]) {
+export async function priceFlightOffers(
+  config: AmadeusEnv,
+  flightOffers: unknown[],
+  include: string[] = ['detailed-fare-rules'],
+) {
   const offers = flightOffers.filter((item) => item && typeof item === 'object')
   if (offers.length === 0) throw new Error('No flight offer to revalidate.')
-  const result = await amadeusFetch(config, '/v1/shopping/flight-offers/pricing', {
+  const includeList = include.filter(Boolean)
+  if (!includeList.includes('detailed-fare-rules')) includeList.push('detailed-fare-rules')
+  const query = includeList.length ? `?include=${encodeURIComponent(includeList.join(','))}` : ''
+  const result = await amadeusFetch(config, `/v1/shopping/flight-offers/pricing${query}`, {
     method: 'POST',
     body: JSON.stringify({
       data: {
@@ -430,6 +519,7 @@ export async function priceFlightOffers(config: AmadeusEnv, flightOffers: unknow
   const mapped = mapOffers({ data: priced, dictionaries: result.json.dictionaries }, 'economy')
   const total = mapped.reduce((sum, offer) => sum + offer.price, 0)
   return {
+    ...result.json,
     offers: mapped,
     total,
     currency: mapped[0]?.currency,
@@ -493,50 +583,155 @@ export async function hotelOffers(
   return result.json
 }
 
-function shiftIsoDate(iso: string, days: number) {
-  const date = new Date(`${iso}T12:00:00Z`)
-  date.setUTCDate(date.getUTCDate() + days)
-  return date.toISOString().slice(0, 10)
+function pad2(n: number) {
+  return String(n).padStart(2, '0')
+}
+
+function addDaysIso(isoDate: string, delta: number) {
+  const parts = String(isoDate || '').slice(0, 10).split('-').map(Number)
+  if (parts.length !== 3 || parts.some((n) => !n)) return null
+  const dt = new Date(parts[0], parts[1] - 1, parts[2], 12, 0, 0, 0)
+  dt.setDate(dt.getDate() + delta)
+  return `${dt.getFullYear()}-${pad2(dt.getMonth() + 1)}-${pad2(dt.getDate())}`
+}
+
+async function mapWithConcurrency<T, R>(items: T[], limit: number, worker: (item: T, index: number) => Promise<R>) {
+  const results = new Array<R>(items.length)
+  let next = 0
+  const runners = Array.from({ length: Math.min(limit, items.length) }, async () => {
+    while (next < items.length) {
+      const index = next
+      next += 1
+      results[index] = await worker(items[index], index)
+    }
+  })
+  await Promise.all(runners)
+  return results
+}
+
+function minOfferPrice(result: { offers?: Array<{ price: number; currency?: string }>; data?: unknown }) {
+  const offers = result.offers ?? []
+  let min: number | null = null
+  let currency: string | undefined
+  for (const offer of offers) {
+    if (!Number.isFinite(offer.price)) continue
+    if (min == null || offer.price < min) {
+      min = offer.price
+      currency = offer.currency
+    }
+  }
+  return { minPrice: min, currency }
 }
 
 export async function nearbyDateFares(config: AmadeusEnv, payload: SearchPayload) {
-  const center =
-    payload.direction === 'inbound'
-      ? payload.returnDate
-      : payload.tripType === 'multicity'
-        ? payload.legs[payload.legIndex ?? 0]?.date
-        : payload.departDate
-  if (!center) throw new Error('A travel date is required.')
+  if (payload.tripType === 'multicity') {
+    return { dates: [], skipped: true, reason: 'multi-city', mode: 'list' as const }
+  }
+  if (!payload.from || !payload.to || !payload.departDate) {
+    throw new Error('origin, destination, and departureDate are required')
+  }
 
-  const dates = Array.from({ length: 7 }, (_, index) => shiftIsoDate(center, index - 3))
-  const rows = await Promise.all(
-    dates.map(async (date) => {
-      const next: SearchPayload =
-        payload.direction === 'inbound'
-          ? { ...payload, returnDate: date, flexibleDates: false }
-          : payload.tripType === 'multicity'
-            ? {
-                ...payload,
-                flexibleDates: false,
-                legs: payload.legs.map((leg, index) =>
-                  index === (payload.legIndex ?? 0) ? { ...leg, date } : leg,
-                ),
-              }
-            : { ...payload, departDate: date, flexibleDates: false }
-      try {
-        const result = await searchFlightOffers(config, next)
-        const cheapest = [...result.offers].sort((a, b) => a.price - b.price)[0]
-        return {
-          date,
-          price: cheapest?.price ?? null,
-          currency: cheapest?.currency ?? result.currency,
-        }
-      } catch {
-        return { date, price: null, currency: config.currency }
+  const selectedDep = payload.departDate.slice(0, 10)
+  const selectedRet = payload.returnDate ? payload.returnDate.slice(0, 10) : null
+  const isRoundTrip = payload.tripType === 'roundtrip' && Boolean(selectedRet)
+  const defaultRange = isRoundTrip ? 2 : 3
+  const range = Math.min(Math.max(payload.rangeDays || defaultRange, 1), isRoundTrip ? 3 : 7)
+  const today = new Date()
+  const todayIso = `${today.getFullYear()}-${pad2(today.getMonth() + 1)}-${pad2(today.getDate())}`
+  const offsets: number[] = []
+  for (let d = -range; d <= range; d += 1) offsets.push(d)
+
+  const priceOneSearch = async (departureDate: string, returnDate?: string | null) => {
+    try {
+      const result = await searchFlightOffers(config, {
+        ...payload,
+        departDate: departureDate,
+        returnDate: returnDate || '',
+        flexibleDates: false,
+        max: 5,
+      })
+      return minOfferPrice(result)
+    } catch {
+      return { minPrice: null as number | null, currency: payload.currencyCode || config.currency }
+    }
+  }
+
+  if (isRoundTrip && selectedRet) {
+    const departures = offsets.map((offset) => addDaysIso(selectedDep, offset)).filter((d): d is string => Boolean(d && d >= todayIso))
+    const returns = offsets.map((offset) => addDaysIso(selectedRet, offset)).filter((d): d is string => Boolean(d))
+    const jobs: Array<{ departureDate: string; returnDate: string; skip: boolean }> = []
+    for (const departureDate of departures) {
+      for (const returnDate of returns) {
+        jobs.push({
+          departureDate,
+          returnDate,
+          skip: returnDate < departureDate,
+        })
       }
-    }),
-  )
-  return { dates: rows, officeId: config.officeId }
+    }
+    const cells = await mapWithConcurrency(jobs, 4, async (job) => {
+      const selected = job.departureDate === selectedDep && job.returnDate === selectedRet
+      if (job.skip) {
+        return {
+          departureDate: job.departureDate,
+          returnDate: job.returnDate,
+          minPrice: null as number | null,
+          currency: payload.currencyCode || config.currency,
+          available: false,
+          selected,
+        }
+      }
+      const priced = await priceOneSearch(job.departureDate, job.returnDate)
+      return {
+        departureDate: job.departureDate,
+        returnDate: job.returnDate,
+        minPrice: priced.minPrice,
+        currency: priced.currency || payload.currencyCode || config.currency,
+        available: priced.minPrice != null,
+        selected,
+      }
+    })
+    return {
+      mode: 'matrix' as const,
+      departures,
+      returns,
+      cells,
+      selectedDeparture: selectedDep,
+      selectedReturn: selectedRet,
+      dates: [],
+    }
+  }
+
+  const dateJobs = offsets.map((offset) => {
+    const departureDate = addDaysIso(selectedDep, offset)
+    return {
+      offset,
+      departureDate,
+      skip: !departureDate || departureDate < todayIso,
+    }
+  })
+  const dates = await mapWithConcurrency(dateJobs, 3, async (job) => {
+    if (job.skip || !job.departureDate) {
+      return {
+        date: job.departureDate || selectedDep,
+        offset: job.offset,
+        minPrice: null as number | null,
+        currency: payload.currencyCode || config.currency,
+        available: false,
+        selected: job.offset === 0,
+      }
+    }
+    const priced = await priceOneSearch(job.departureDate, null)
+    return {
+      date: job.departureDate,
+      offset: job.offset,
+      minPrice: priced.minPrice,
+      currency: priced.currency || payload.currencyCode || config.currency,
+      available: priced.minPrice != null,
+      selected: job.offset === 0,
+    }
+  })
+  return { mode: 'list' as const, dates }
 }
 
 export async function healthCheck(config: AmadeusEnv) {

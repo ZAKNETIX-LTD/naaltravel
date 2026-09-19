@@ -31,8 +31,8 @@ export function Footer() {
               </Link>
             </li>
             <li>
-              <Link to="/hotels" className="hover:text-white">
-                Hotels
+              <Link to="/umrah" className="hover:text-white">
+                Umrah packages
               </Link>
             </li>
           </ul>

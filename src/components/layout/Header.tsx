@@ -4,13 +4,13 @@ import { Menu, X } from 'lucide-react'
 import logo from '../../assets/brand/logo.png'
 import appIcon from '../../assets/brand/app-icon.png'
 import { brand } from '../../lib/brand'
+import { cn } from '../../lib/cn'
 import { useSessionStore } from '../../store/sessionStore'
 import { FeedbackDialog } from './FeedbackDialog'
-import { cn } from '../../lib/cn'
 
 const nav = [
   { to: '/', label: 'Flights' },
-  { to: '/hotels', label: 'Hotels' },
+  { to: '/umrah', label: 'Umrah packages' },
   { to: '/hold-and-fly', label: 'Hold & Fly' },
   { to: '/bookings', label: 'Manage My Bookings' },
   { to: '/who-we-are', label: 'Who We Are' },
@@ -23,6 +23,7 @@ export function Header() {
   const logout = useSessionStore((state) => state.logout)
   const [menuOpen, setMenuOpen] = useState(false)
   const [feedbackOpen, setFeedbackOpen] = useState(false)
+  const isAdmin = user?.role === 'admin'
 
   useEffect(() => {
     setMenuOpen(false)
@@ -64,6 +65,14 @@ export function Header() {
               🇳🇬
             </span>
           </span>
+          {isAdmin ? (
+            <Link
+              to="/admin"
+              className="hidden min-h-11 items-center rounded-md px-3 py-2 text-xs font-semibold text-naall-navy sm:inline-flex sm:text-sm"
+            >
+              Admin
+            </Link>
+          ) : null}
           {user ? (
             <button
               type="button"
@@ -107,6 +116,15 @@ export function Header() {
               {item.label}
             </Link>
           ))}
+          {isAdmin ? (
+            <Link
+              to="/admin"
+              onClick={() => setMenuOpen(false)}
+              className="block min-h-11 rounded-xl px-2 py-3 text-sm font-medium text-naall-navy"
+            >
+              Admin console
+            </Link>
+          ) : null}
           <p className="flex items-center gap-2 border-t border-slate-100 px-2 py-3 text-sm font-medium text-slate-700">
             {brand.currency}
             <span aria-label="Nigeria">🇳🇬</span>

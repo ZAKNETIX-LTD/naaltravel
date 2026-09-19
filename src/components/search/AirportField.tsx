@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
+import { MapPin } from 'lucide-react'
 import { searchAirports } from '../../data/airports'
 import { fetchAirports } from '../../lib/flightApi'
 import { cn } from '../../lib/cn'
@@ -11,32 +12,34 @@ type AirportFieldProps = {
   exclude?: string
   onChange: (airport: Airport) => void
   className?: string
+  compact?: boolean
+  variant?: 'default' | 'compact' | 'strip'
+  pin?: 'from' | 'to'
 }
 
 function placeKey(airport: Airport) {
   return `${airport.kind ?? 'airport'}:${airport.code}`
 }
 
-export function AirportField({ label, value, exclude, onChange, className }: AirportFieldProps) {
+export function AirportField({
+  label,
+  value,
+  exclude,
+  onChange,
+  className,
+  compact = false,
+  variant,
+  pin,
+}: AirportFieldProps) {
   const [query, setQuery] = useState('')
   const [open, setOpen] = useState(false)
   const [remote, setRemote] = useState<Airport[]>([])
   const [loading, setLoading] = useState(false)
   const rootRef = useRef<HTMLDivElement>(null)
   const inputRef = useRef<HTMLInputElement>(null)
+  const tone = variant ?? (compact ? 'compact' : 'default')
   const q = query.trim()
   const options = (q.length < 2 ? [] : remote).filter((airport) => airport.code !== exclude)
-
-  useEffect(() => {
-    const onPointerDown = (event: PointerEvent) => {
-      if (!rootRef.current?.contains(event.target as Node)) {
-        setOpen(false)
-        setQuery('')
-      }
-    }
-    document.addEventListener('pointerdown', onPointerDown)
-    return () => document.removeEventListener('pointerdown', onPointerDown)
-  }, [])
 
   useEffect(() => {
     if (open) inputRef.current?.focus()
@@ -70,20 +73,47 @@ export function AirportField({ label, value, exclude, onChange, className }: Air
       <button
         type="button"
         onClick={() => setOpen(true)}
-        className="flex h-full w-full flex-col items-start justify-start px-0 py-1 text-left sm:py-2"
+        className={cn(
+          'flex h-full w-full min-w-0 text-left',
+          tone === 'strip' ? 'items-center gap-2.5 py-1' : 'flex-col items-start justify-start',
+          tone === 'compact' ? 'px-0 py-0.5' : tone === 'default' ? 'px-0 py-1 sm:py-2' : '',
+        )}
       >
-        <span className="mb-1 text-xs font-light text-slate-500">{label}</span>
-        <span className="space-y-0.5 sm:space-y-1">
-          <span className="block truncate text-base font-bold text-naall-ink sm:text-xl">
-            {value ? `${value.city} (${value.code})` : 'Select location'}
-          </span>
-          {value ? <span className="block truncate text-xs font-light text-slate-500 sm:text-sm">{value.name}</span> : null}
-        </span>
+        {tone === 'strip' ? (
+          <>
+            <span
+              className={cn(
+                'grid size-8 shrink-0 place-items-center rounded-full',
+                pin === 'to' ? 'bg-[#f7f1dc] text-naall-gold' : 'bg-naall-navy text-white',
+              )}
+            >
+              <MapPin className="size-3.5" />
+            </span>
+            <span className="min-w-0">
+              <span className="block text-[10px] font-semibold tracking-[0.16em] text-slate-400">{label}</span>
+              <span className="block truncate text-sm font-bold text-naall-ink">{value?.city ?? 'Select city'}</span>
+              <span className="block text-xs text-slate-500">{value?.code ?? 'IATA'}</span>
+            </span>
+          </>
+        ) : (
+          <>
+            <span className={cn('text-xs font-light text-slate-500', compact ? 'mb-0.5' : 'mb-1')}>{label}</span>
+            <span className={cn(compact ? '' : 'space-y-0.5 sm:space-y-1')}>
+              <span className={cn('block truncate font-bold text-naall-ink', compact ? 'text-sm' : 'text-base sm:text-xl')}>
+                {value ? `${value.city} (${value.code})` : 'Select location'}
+              </span>
+              {value && !compact ? (
+                <span className="block truncate text-xs font-light text-slate-500 sm:text-sm">{value.name}</span>
+              ) : null}
+            </span>
+          </>
+        )}
       </button>
       {open ? (
         <FieldSheet
           open={open}
           title={label}
+          anchorRef={rootRef}
           onClose={() => {
             setOpen(false)
             setQuery('')

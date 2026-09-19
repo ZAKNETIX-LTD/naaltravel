@@ -1,18 +1,38 @@
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { Link, useNavigate } from 'react-router-dom'
-import { addDays, format, isBefore, parseISO, startOfDay } from 'date-fns'
-import { ArrowLeft } from 'lucide-react'
+import { X } from 'lucide-react'
 import { FlightCard } from '../components/flights/FlightCard'
-import { FlightSearchForm } from '../components/search/FlightSearchForm'
-import { cabinLabel, formatDate, formatMoney, passengerSummary } from '../lib/format'
-import { fetchFlightOffers, inboundFromOffer } from '../lib/flightApi'
+import { FlightFilters } from '../components/flights/FlightFilters'
+import { FareSortBar } from '../components/flights/FareSortBar'
+import { NearbyDatesStrip } from '../components/flights/NearbyDatesStrip'
+import { ResultsSearchBar } from '../components/search/ResultsSearchBar'
+import { formatMoney } from '../lib/format'
+import {
+  buildNearbyDatePlaceholders,
+  fetchFlightOffers,
+  fetchNearbyDatePrices,
+  inboundFromOffer,
+  type NearbyDatesResult,
+} from '../lib/flightApi'
+import { pairAmadeusMultiCity, pairAmadeusRoundTrips } from '../lib/amadeusTransform'
+import { stampOfferLock } from '../lib/offerLock'
 import { offersTotal } from '../lib/pricing'
+import { timeBucket, type SortKey, type StopFilter, type TimeBucket } from '../lib/flightFilters'
 import { useBookingStore } from '../store/bookingStore'
 import type { FlightOffer } from '../types/flight'
 
-type StopFilter = 'any' | 'nonstop' | 'one'
-type SortKey = 'price' | 'duration'
+type Pair = { outbound: FlightOffer; returnFlight?: FlightOffer; legs?: FlightOffer[] }
+
+function pairDuration(pair: Pair) {
+  const extra = pair.legs?.reduce((sum, leg) => sum + (leg.id === pair.outbound.id ? 0 : leg.durationMinutes), 0) ?? 0
+  return pair.outbound.durationMinutes + (pair.returnFlight?.durationMinutes || 0) + extra
+}
+
+function pairStops(pair: Pair) {
+  const extra = pair.legs?.reduce((sum, leg) => sum + (leg.id === pair.outbound.id ? 0 : leg.stops), 0) ?? 0
+  return pair.outbound.stops + (pair.returnFlight?.stops || 0) + extra
+}
 
 export function SearchResultsPage() {
   const navigate = useNavigate()
@@ -24,82 +44,187 @@ export function SearchResultsPage() {
   const selectInbound = useBookingStore((state) => state.selectInbound)
   const setSelectedLeg = useBookingStore((state) => state.setSelectedLeg)
   const setSearch = useBookingStore((state) => state.setSearch)
-  const [showSearch, setShowSearch] = useState(false)
+  const [filtersOpen, setFiltersOpen] = useState(false)
   const [stops, setStops] = useState<StopFilter>('any')
-  const [sort, setSort] = useState<SortKey>('price')
+  const [sort, setSort] = useState<SortKey>('cheapest')
+  const [airlineFilter, setAirlineFilter] = useState<string[]>([])
+  const [depTimes, setDepTimes] = useState<TimeBucket[]>([])
+  const [arrTimes, setArrTimes] = useState<TimeBucket[]>([])
+  const [maxPrice, setMaxPrice] = useState<number | null>(null)
+  const [nearby, setNearby] = useState<NearbyDatesResult | null>(null)
+  const [nearbyLoading, setNearbyLoading] = useState(false)
+  const nearbyReq = useRef(0)
 
   const isMulti = search.tripType === 'multicity'
-  const legs = search.legs ?? []
-  const needsReturn = search.tripType === 'roundtrip'
-  const multiDone = isMulti && selectedLegs.length === legs.length && legs.length > 0
-  const legIndex = selectedLegs.length
-  const currentLeg = multiDone ? undefined : legs[legIndex]
-  const combinedReturn = Boolean(outbound?.returnSegments?.length) || (!outbound && needsReturn)
-  const direction = needsReturn && outbound && !outbound.returnSegments?.length ? 'inbound' : 'outbound'
+  const isRound = search.tripType === 'roundtrip'
+  const enabled = isMulti
+    ? Boolean(search.legs?.length >= 2 && search.legs.every((leg) => leg.from && leg.to && leg.date))
+    : Boolean(search.from && search.to && search.departDate && (!isRound || search.returnDate))
 
   const query = useQuery({
-    queryKey: ['flights', search, direction, isMulti, legIndex, currentLeg],
-    queryFn: async () => {
-      if (isMulti) {
-        if (!currentLeg?.from || !currentLeg.to || !currentLeg.date) return { offers: [] }
-        return fetchFlightOffers(search, { direction: 'outbound', legIndex })
-      }
-      return fetchFlightOffers(search, { direction })
-    },
-    enabled: isMulti
-      ? Boolean(!multiDone && currentLeg?.from && currentLeg.to && currentLeg.date)
-      : Boolean(
-          search.from &&
-            search.to &&
-            search.departDate &&
-            (search.tripType !== 'roundtrip' || search.returnDate),
-        ),
+    queryKey: ['flights', search],
+    queryFn: () => fetchFlightOffers(search),
+    enabled,
   })
 
-  const offers = useMemo(() => {
-    const rows = query.data?.offers ?? []
-    const filtered = rows.filter((offer) => {
-      if (stops === 'nonstop') return offer.stops === 0
-      if (stops === 'one') return offer.stops === 1
+  const flights = query.data?.offers ?? []
+
+  useEffect(() => {
+    if (!enabled || isMulti || query.isFetching) {
+      if (isMulti) setNearby(null)
+      return
+    }
+    const priced = (query.data?.offers ?? []).filter((item) => item.offerLeg !== 'return' && item.offerLeg !== 'leg')
+    const cheapest = priced.length ? Math.min(...priced.map((item) => item.price)) : null
+    const currency = query.data?.offers?.[0]?.currency || 'NGN'
+    setNearby(buildNearbyDatePlaceholders(search, cheapest, currency))
+    const reqId = ++nearbyReq.current
+    const timer = window.setTimeout(() => {
+      setNearbyLoading(true)
+      fetchNearbyDatePrices(search)
+        .then((result) => {
+          if (reqId !== nearbyReq.current) return
+          if (result.mode === 'matrix' ? result.cells?.length : result.dates.length) setNearby(result)
+        })
+        .finally(() => {
+          if (reqId === nearbyReq.current) setNearbyLoading(false)
+        })
+    }, 450)
+    return () => window.clearTimeout(timer)
+  }, [enabled, isMulti, query.data?.offers, query.isFetching, search])
+
+  const rawPairs = useMemo(() => {
+    if (isRound) {
+      return pairAmadeusRoundTrips(flights).map((pair) => ({
+        outbound: pair.outbound,
+        returnFlight: pair.returnFlight,
+        legs: undefined as FlightOffer[] | undefined,
+      }))
+    }
+    if (isMulti) {
+      return pairAmadeusMultiCity(flights).map((pair) => ({
+        outbound: pair.outbound,
+        returnFlight: undefined as FlightOffer | undefined,
+        legs: pair.legs,
+      }))
+    }
+    return flights
+      .filter((item) => item.offerLeg !== 'return')
+      .map((item) => ({ outbound: item, returnFlight: inboundFromOffer(item) || undefined, legs: undefined as FlightOffer[] | undefined }))
+  }, [flights, isMulti, isRound])
+
+  const airlines = useMemo(() => {
+    const map = new Map<string, { name: string; count: number }>()
+    rawPairs.forEach((pair) => {
+      const current = map.get(pair.outbound.airline.code)
+      map.set(pair.outbound.airline.code, {
+        name: pair.outbound.airline.name,
+        count: (current?.count || 0) + 1,
+      })
+    })
+    return Array.from(map, ([code, value]) => ({ code, name: value.name, count: value.count }))
+  }, [rawPairs])
+
+  const stopCounts = useMemo(
+    () => ({
+      nonstop: rawPairs.filter((pair) => pair.outbound.stops === 0).length,
+      one: rawPairs.filter((pair) => pair.outbound.stops === 1).length,
+      twoplus: rawPairs.filter((pair) => pair.outbound.stops >= 2).length,
+    }),
+    [rawPairs],
+  )
+
+  const ceiling = useMemo(() => {
+    const priced = rawPairs.map((pair) => pair.outbound.price).filter((price) => price > 0)
+    return priced.length ? Math.max(...priced) : 0
+  }, [rawPairs])
+
+  const pairs = useMemo(() => {
+    const filtered = rawPairs.filter((pair) => {
+      if (maxPrice != null && pair.outbound.price > maxPrice) return false
+      if (airlineFilter.length && !airlineFilter.includes(pair.outbound.airline.code)) return false
+      if (stops === 'nonstop' && pair.outbound.stops !== 0) return false
+      if (stops === 'one' && pair.outbound.stops !== 1) return false
+      if (stops === 'twoplus' && pair.outbound.stops < 2) return false
+      const first = pair.outbound.segments[0]
+      const last = pair.outbound.segments[pair.outbound.segments.length - 1]
+      if (depTimes.length && first && !depTimes.includes(timeBucket(first.departAt))) return false
+      if (arrTimes.length && last && !arrTimes.includes(timeBucket(last.arriveAt))) return false
       return true
     })
-    return [...filtered].sort((a, b) =>
-      sort === 'price' ? a.price - b.price : a.durationMinutes - b.durationMinutes,
-    )
-  }, [query.data, sort, stops])
+    const score = (pair: Pair) => pair.outbound.price + pairStops(pair) * 500000
+    return [...filtered].sort((a, b) => {
+      if (sort === 'fastest') return pairDuration(a) - pairDuration(b)
+      if (sort === 'recommended') return score(a) - score(b)
+      return a.outbound.price - b.outbound.price
+    })
+  }, [rawPairs, maxPrice, airlineFilter, stops, depTimes, arrTimes, sort])
 
-  const fareCurrency = offers[0]?.currency ?? outbound?.currency
-  const roundTripPair = needsReturn && (combinedReturn || Boolean(offers[0]?.returnSegments?.length))
+  const sortPrices = useMemo(() => {
+    if (!rawPairs.length) return { cheapest: null, fastest: null, recommended: null }
+    const cheapest = Math.min(...rawPairs.map((pair) => pair.outbound.price))
+    const fastestPair = [...rawPairs].sort((a, b) => pairDuration(a) - pairDuration(b))[0]
+    const recommendedPair = [...rawPairs].sort(
+      (a, b) => a.outbound.price + pairStops(a) * 500000 - (b.outbound.price + pairStops(b) * 500000),
+    )[0]
+    return {
+      cheapest,
+      fastest: fastestPair?.outbound.price ?? null,
+      recommended: recommendedPair?.outbound.price ?? null,
+    }
+  }, [rawPairs])
 
-  const heading = multiDone
-    ? 'All flights selected'
-    : isMulti
-      ? `Choose flight ${legIndex + 1} of ${legs.length}`
-      : roundTripPair && direction === 'outbound'
-        ? 'Choose outbound and return'
-        : direction === 'outbound'
-          ? 'Choose outbound flight'
-          : 'Choose return flight'
-
-  const originCity = isMulti ? (currentLeg?.from?.city ?? legs[0]?.from?.city) : search.from?.city
-  const destCity = isMulti ? (currentLeg?.to?.city ?? legs[legs.length - 1]?.to?.city) : search.to?.city
-
-  const selectedOffers: Array<FlightOffer | null> = isMulti
-    ? selectedLegs
-    : [outbound, needsReturn ? inbound : null]
-
+  const fareCurrency = flights.find((item) => item.currency)?.currency ?? outbound?.currency
+  const selectedOffers: Array<FlightOffer | null> = isMulti ? selectedLegs : [outbound, isRound ? inbound : null]
   const total = offersTotal(search, selectedOffers)
   const canContinue = isMulti
-    ? selectedLegs.length === legs.length && legs.length > 0
-    : Boolean(outbound) && (!needsReturn || Boolean(inbound))
+    ? selectedLegs.length === (search.legs?.length ?? 0) && selectedLegs.length > 0
+    : Boolean(outbound) && (!isRound || Boolean(inbound))
 
-  const dateChips = useMemo(() => {
-    if (!search.flexibleDates || !search.departDate) return []
-    const center = parseISO(search.departDate)
-    return Array.from({ length: 7 }, (_, i) => addDays(center, i - 3)).filter(
-      (date) => !isBefore(date, startOfDay(new Date())),
-    )
-  }, [search.departDate, search.flexibleDates])
+  function selectPair(outboundOffer: FlightOffer, returnFlight?: FlightOffer, legs?: FlightOffer[]) {
+    stampOfferLock()
+    if (isMulti) {
+      const next = legs && legs.length ? legs : [outboundOffer]
+      next.forEach((leg, index) => setSelectedLeg(index, leg))
+      selectOutbound(next[0] || outboundOffer)
+      selectInbound(next[1] || null)
+      return
+    }
+    selectOutbound(outboundOffer)
+    selectInbound(returnFlight || inboundFromOffer(outboundOffer))
+  }
+
+  const selectedId = isMulti ? selectedLegs[0]?.amadeusOfferId || selectedLegs[0]?.id : outbound?.amadeusOfferId || outbound?.id
+
+  function resetFilters() {
+    setStops('any')
+    setAirlineFilter([])
+    setDepTimes([])
+    setArrTimes([])
+    setMaxPrice(null)
+  }
+
+  const filters = (
+    <FlightFilters
+      stops={stops}
+      onStops={setStops}
+      stopCounts={stopCounts}
+      depTimes={depTimes}
+      onDepTimes={setDepTimes}
+      arrTimes={arrTimes}
+      onArrTimes={setArrTimes}
+      airlines={airlines}
+      airlineFilter={airlineFilter}
+      onAirlines={setAirlineFilter}
+      ceiling={ceiling}
+      maxPrice={maxPrice}
+      onMaxPrice={setMaxPrice}
+      currency={fareCurrency}
+      originCode={search.from?.code}
+      destCode={search.to?.code}
+      onReset={resetFilters}
+    />
+  )
 
   if (!isMulti && (!search.from || !search.to)) {
     return (
@@ -112,145 +237,46 @@ export function SearchResultsPage() {
     )
   }
 
-  function selectOffer(offer: FlightOffer) {
-    if (isMulti) {
-      setSelectedLeg(legIndex, offer)
-      return
-    }
-    if (direction === 'outbound') {
-      selectOutbound(offer)
-      const inboundOffer = inboundFromOffer(offer)
-      selectInbound(inboundOffer)
-    } else {
-      selectInbound(offer)
-    }
-  }
-
-  const selectedId = isMulti
-    ? selectedLegs[legIndex]?.id
-    : direction === 'outbound'
-      ? outbound?.id
-      : inbound?.id
-
   return (
-    <div className="mx-auto max-w-6xl px-4 py-6 sm:py-8">
-      <div className="mb-6 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm sm:rounded-3xl">
-        <div className="flex min-w-0 flex-wrap items-center justify-between gap-3">
-          <div>
-            <p className="text-lg font-bold text-naall-ink">
-              {originCity} → {destCity}
-            </p>
-            <p className="text-sm text-slate-500">
-              {isMulti && currentLeg?.date
-                ? formatDate(currentLeg.date)
-                : formatDate(search.departDate)}
-              {search.tripType === 'roundtrip' && search.returnDate ? ` – ${formatDate(search.returnDate)}` : ''}
-              {' · '}
-              {passengerSummary(search.passengers)} · {cabinLabel(search.cabin)}
-            </p>
-          </div>
-          <button
-            type="button"
-            onClick={() => setShowSearch((value) => !value)}
-            className="text-sm font-semibold text-naall-blue"
-          >
-            {showSearch ? 'Hide search' : 'Edit search'}
-          </button>
-        </div>
-        {showSearch ? (
-          <div className="mt-4 border-t border-slate-100 pt-4">
-            <FlightSearchForm compact />
-          </div>
-        ) : null}
-      </div>
-
-      {dateChips.length > 0 && !isMulti ? (
-        <div className="mb-4 flex gap-2 overflow-auto pb-1">
-          {dateChips.map((date) => {
-            const iso = format(date, 'yyyy-MM-dd')
-            const active = iso === (direction === 'inbound' ? search.returnDate : search.departDate)
-            return (
-              <button
-                key={iso}
-                type="button"
-                onClick={() =>
-                  direction === 'inbound' ? setSearch({ returnDate: iso }) : setSearch({ departDate: iso })
-                }
-                className={
-                  active
-                    ? 'rounded-full bg-naall-navy px-3 py-1.5 text-xs font-semibold text-white'
-                    : 'rounded-full bg-white px-3 py-1.5 text-xs font-semibold text-naall-navy ring-1 ring-slate-200'
-                }
-              >
-                {format(date, 'EEE d MMM')}
-              </button>
-            )
-          })}
-        </div>
+    <div className="mx-auto max-w-7xl px-4 py-5 sm:py-6">
+      {query.isFetching ? (
+        <div className="mb-3 rounded-full bg-naall-navy px-4 py-2 text-sm font-medium text-white">Refreshing live fares…</div>
       ) : null}
 
-      {direction === 'inbound' && !isMulti ? (
-        <button
-          type="button"
-          onClick={() => selectOutbound(null)}
-          className="mb-4 inline-flex items-center gap-2 text-sm font-semibold text-naall-navy"
-        >
-          <ArrowLeft className="size-4" />
-          Change outbound flight
-        </button>
-      ) : null}
+      <ResultsSearchBar onToggleFilters={() => setFiltersOpen((value) => !value)} filtersOpen={filtersOpen} />
 
-      {isMulti && legIndex > 0 ? (
-        <button
-          type="button"
-          onClick={() => setSelectedLeg(legIndex - 1, null)}
-          className="mb-4 inline-flex items-center gap-2 text-sm font-semibold text-naall-navy"
-        >
-          <ArrowLeft className="size-4" />
-          Change previous flight
-        </button>
-      ) : null}
+      <div className="mt-5 grid gap-5 lg:grid-cols-[250px_minmax(0,1fr)]">
+        <aside className="hidden h-fit rounded-3xl border border-slate-200 bg-white p-4 lg:sticky lg:top-24 lg:block">
+          {filters}
+        </aside>
 
-      <div className="mb-4 flex flex-wrap items-end justify-between gap-3">
-        <div>
-          <h1 className="text-xl font-bold text-naall-navy sm:text-2xl">{heading}</h1>
-          {query.data?.officeId ? (
-            <p className="mt-1 text-xs text-slate-500">Live Amadeus fares · office {query.data.officeId}</p>
-          ) : null}
-        </div>
-        <div className="flex flex-wrap gap-2">
-          {(['any', 'nonstop', 'one'] as StopFilter[]).map((value) => (
-            <button
-              key={value}
-              type="button"
-              onClick={() => setStops(value)}
-              className={
-                stops === value
-                  ? 'rounded-full bg-naall-navy px-3 py-1 text-xs font-semibold text-white'
-                  : 'rounded-full bg-white px-3 py-1 text-xs font-semibold text-slate-600 ring-1 ring-slate-200'
-              }
-            >
-              {value === 'any' ? 'All stops' : value === 'nonstop' ? 'Non-stop' : '1 stop'}
-            </button>
-          ))}
-          <select
-            value={sort}
-            onChange={(event) => setSort(event.target.value as SortKey)}
-            className="rounded-full bg-white px-3 py-1 text-xs font-semibold text-naall-navy ring-1 ring-slate-200"
-          >
-            <option value="price">Cheapest</option>
-            <option value="duration">Fastest</option>
-          </select>
-        </div>
-      </div>
+        <div className="min-w-0 space-y-4 max-lg:pb-36">
+          <NearbyDatesStrip
+            data={nearby}
+            loading={nearbyLoading}
+            switching={query.isFetching}
+            onSelectOneWay={(item) => {
+              selectOutbound(null)
+              selectInbound(null)
+              setSearch({ departDate: item.date })
+            }}
+            onSelectRoundTrip={(cell) => {
+              selectOutbound(null)
+              selectInbound(null)
+              setSearch({ departDate: cell.departureDate, returnDate: cell.returnDate })
+            }}
+          />
 
-      <div className="grid gap-8 lg:grid-cols-[1fr_280px]">
-        <div className="max-lg:pb-44 space-y-3">
-          {multiDone ? (
-            <p className="rounded-2xl bg-white p-6 text-naall-navy">
-              Every leg is selected. Continue to checkout when you are ready.
-            </p>
-          ) : null}
+          <FareSortBar
+            sort={sort}
+            onChange={setSort}
+            cheapest={sortPrices.cheapest}
+            fastest={sortPrices.fastest}
+            recommended={sortPrices.recommended}
+            currency={fareCurrency}
+            count={pairs.length}
+          />
+
           {query.data?.warning ? (
             <p className="rounded-2xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-950">{query.data.warning}</p>
           ) : null}
@@ -260,72 +286,57 @@ export function SearchResultsPage() {
               {(query.error as Error).message || 'Amadeus search failed.'} Try another date or city pair.
             </p>
           ) : null}
-          {!query.isLoading && !query.isError && !multiDone && offers.length === 0 ? (
+          {!query.isLoading && !query.isError && pairs.length === 0 ? (
             <p className="rounded-2xl bg-white p-6 text-sm text-slate-600">
               No offers for this city pair and date. Try another date, cabin, or nearby airport.
             </p>
           ) : null}
-          {offers.map((offer) => (
+
+          {pairs.map((pair) => (
             <FlightCard
-              key={offer.id}
-              offer={offer}
-              selected={selectedId === offer.id}
-              onSelect={() => selectOffer(offer)}
+              key={pair.outbound.id}
+              offer={pair.outbound}
+              returnOffer={pair.returnFlight}
+              extraLegs={pair.legs}
+              selected={(pair.outbound.amadeusOfferId || pair.outbound.id) === selectedId}
+              onSelect={() => selectPair(pair.outbound, pair.returnFlight, pair.legs)}
+              onContinue={() => navigate('/checkout')}
             />
           ))}
         </div>
-
-        <aside className="h-fit rounded-3xl border border-slate-200 bg-white p-5 max-lg:fixed max-lg:inset-x-0 max-lg:bottom-0 max-lg:z-40 max-lg:rounded-none max-lg:rounded-t-2xl max-lg:border-x-0 max-lg:border-t max-lg:p-4 max-lg:pb-[max(1rem,env(safe-area-inset-bottom))] max-lg:shadow-[0_-8px_30px_rgba(11,31,74,0.12)] lg:sticky lg:top-28">
-          <div className="flex items-end justify-between gap-3 lg:block">
-            <div className="min-w-0">
-              <h2 className="mb-1 font-bold text-naall-navy lg:mb-3">Trip summary</h2>
-              {isMulti ? (
-                search.legs?.map((leg, index) => (
-                  <p key={index} className="mt-2 hidden text-sm text-slate-600 lg:block">
-                    {leg.from?.code} → {leg.to?.code}:{' '}
-                    {selectedLegs[index]
-                      ? `${selectedLegs[index].airline.name} · ${formatMoney(selectedLegs[index].price, selectedLegs[index].currency)}`
-                      : 'Not selected'}
-                  </p>
-                ))
-              ) : (
-                <>
-                  <p className="hidden text-sm text-slate-600 lg:block">
-                    Outbound:{' '}
-                    {outbound
-                      ? `${outbound.airline.name} · ${formatMoney(outbound.price, outbound.currency)}`
-                      : 'Not selected'}
-                  </p>
-                  {needsReturn ? (
-                    <p className="mt-2 hidden text-sm text-slate-600 lg:block">
-                      Return:{' '}
-                      {inbound
-                        ? inbound.price === 0
-                          ? `${inbound.airline.name} · included`
-                          : `${inbound.airline.name} · ${formatMoney(inbound.price, inbound.currency)}`
-                        : 'Not selected'}
-                    </p>
-                  ) : null}
-                </>
-              )}
-              <p className="text-xl font-bold text-naall-navy lg:mt-4 lg:text-2xl">{formatMoney(total, fareCurrency)}</p>
-              <p className="hidden text-xs text-slate-500 lg:block">
-                {fareCurrency && fareCurrency !== 'NGN'
-                  ? `Live total in ${fareCurrency}, for all passengers.`
-                  : 'Includes all passengers in this search'}
-              </p>
-            </div>
-            <button
-              type="button"
-              disabled={!canContinue}
-              onClick={() => navigate('/checkout')}
-              className="shrink-0 rounded-xl bg-naall-gold px-4 py-2.5 text-sm font-bold text-naall-deep disabled:cursor-not-allowed disabled:opacity-50 lg:mt-4 lg:w-full"
-            >
-              Continue
-            </button>
-          </div>
-        </aside>
       </div>
+
+      {filtersOpen ? (
+        <div className="fixed inset-0 z-[80] lg:hidden">
+          <button type="button" className="absolute inset-0 bg-naall-deep/40" aria-label="Close filters" onClick={() => setFiltersOpen(false)} />
+          <div className="absolute inset-y-0 left-0 flex w-[min(20rem,90vw)] flex-col bg-white p-4 shadow-2xl">
+            <div className="mb-2 flex items-center justify-between">
+              <p className="font-bold text-naall-navy">Refine</p>
+              <button type="button" onClick={() => setFiltersOpen(false)} className="grid size-9 place-items-center rounded-full bg-slate-100">
+                <X className="size-4" />
+              </button>
+            </div>
+            <div className="overflow-y-auto">{filters}</div>
+          </div>
+        </div>
+      ) : null}
+
+      <aside className="fixed inset-x-0 bottom-0 z-40 border-t border-slate-200 bg-white p-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] shadow-[0_-8px_30px_rgba(11,31,74,0.12)] lg:hidden">
+        <div className="flex items-center justify-between gap-3">
+          <div>
+            <p className="text-xs text-slate-500">{outbound ? outbound.airline.name : 'Pick a fare'}</p>
+            <p className="text-lg font-bold text-naall-navy">{formatMoney(total, fareCurrency)}</p>
+          </div>
+          <button
+            type="button"
+            disabled={!canContinue}
+            onClick={() => navigate('/checkout')}
+            className="rounded-full bg-naall-gold px-5 py-2.5 text-sm font-bold text-naall-deep disabled:opacity-50"
+          >
+            Continue
+          </button>
+        </div>
+      </aside>
     </div>
   )
 }
