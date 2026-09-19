@@ -61,8 +61,25 @@ function isBookingPath(pathname: string) {
   return BOOKING_PATHS.some((path) => pathname === path || pathname.startsWith(`${path}/`))
 }
 
+function headerValue(req: IncomingMessage, name: string) {
+  const value = req.headers[name]
+  return Array.isArray(value) ? value[0] : value
+}
+
 function requestPath(req: NodeReq) {
-  const raw = req.originalUrl ?? req.url ?? ''
+  const forwarded =
+    headerValue(req, 'x-forwarded-uri') ||
+    headerValue(req, 'x-invoke-path') ||
+    headerValue(req, 'x-vercel-original-path')
+  let raw = forwarded || req.originalUrl || req.url || ''
+  if (raw.startsWith('http://') || raw.startsWith('https://')) {
+    try {
+      const parsed = new URL(raw)
+      raw = `${parsed.pathname}${parsed.search}`
+    } catch {
+      /* keep raw */
+    }
+  }
   if (raw.startsWith('/api')) return raw
   const path = raw.startsWith('/') ? raw : `/${raw}`
   return `/api${path}`

@@ -1,5 +1,5 @@
 import type { IncomingMessage, ServerResponse } from 'node:http'
-import { createHandler } from '../server/http.ts'
+import { createHandler } from './http.ts'
 
 const handle = createHandler(() => process.env)
 
