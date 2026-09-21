@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { MapPin } from 'lucide-react'
-import { searchAirports } from '../../data/airports'
+import { airports, searchAirports } from '../../data/airports'
 import { fetchAirports } from '../../lib/flightApi'
 import { cn } from '../../lib/cn'
 import type { Airport } from '../../types/flight'
@@ -40,6 +40,30 @@ export function AirportField({
   const tone = variant ?? (compact ? 'compact' : 'default')
   const q = query.trim()
   const options = (q.length < 2 ? [] : remote).filter((airport) => airport.code !== exclude)
+  // Before typing, offer the desk's own airports so the picker is never an empty panel.
+  const shortlist = airports.filter((airport) => airport.code !== exclude)
+
+  function pick(airport: Airport) {
+    onChange(airport)
+    setQuery('')
+    setRemote([])
+    setOpen(false)
+  }
+
+  function renderOption(airport: Airport) {
+    return (
+      <li key={placeKey(airport)}>
+        <button type="button" className="w-full p-3 text-left hover:bg-slate-50" onClick={() => pick(airport)}>
+          <span className="block font-medium">
+            {airport.city} ({airport.code})
+          </span>
+          <span className="block text-sm text-slate-500">
+            {airport.kind === 'city' ? `${airport.name} · ${airport.country}` : `${airport.name}, ${airport.country}`}
+          </span>
+        </button>
+      </li>
+    )
+  }
 
   useEffect(() => {
     if (open) inputRef.current?.focus()
@@ -128,35 +152,20 @@ export function AirportField({
               className="w-full rounded-md border border-slate-200 px-3 py-3 text-base outline-none focus:ring-2 focus:ring-naall-navy sm:py-2 sm:text-sm"
             />
           </div>
-          <ul className="max-h-[50dvh] overflow-y-auto py-1 sm:max-h-64">
+          <ul className="min-h-[38dvh] py-1 sm:min-h-0 sm:max-h-80 sm:overflow-y-auto">
             {q.length < 2 ? (
-              <li className="px-3 py-3 text-center text-sm text-slate-500">Type at least 2 letters</li>
+              <>
+                <li className="px-3 pb-1 pt-2 text-[10px] font-semibold uppercase tracking-[0.16em] text-slate-400">
+                  Popular departures
+                </li>
+                {shortlist.map(renderOption)}
+              </>
             ) : loading && options.length === 0 ? (
               <li className="px-3 py-3 text-center text-sm text-slate-500">Searching…</li>
             ) : options.length === 0 ? (
               <li className="px-3 py-3 text-center text-sm text-slate-500">No airports found</li>
             ) : (
-              options.map((airport) => (
-                <li key={placeKey(airport)}>
-                  <button
-                    type="button"
-                    className="w-full p-3 text-left hover:bg-slate-50"
-                    onClick={() => {
-                      onChange(airport)
-                      setQuery('')
-                      setRemote([])
-                      setOpen(false)
-                    }}
-                  >
-                    <span className="block font-medium">
-                      {airport.city} ({airport.code})
-                    </span>
-                    <span className="block text-sm text-slate-500">
-                      {airport.kind === 'city' ? `${airport.name} · ${airport.country}` : `${airport.name}, ${airport.country}`}
-                    </span>
-                  </button>
-                </li>
-              ))
+              options.map(renderOption)
             )}
           </ul>
         </FieldSheet>

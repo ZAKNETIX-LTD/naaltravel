@@ -1,5 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode, type RefObject } from 'react'
 import { createPortal } from 'react-dom'
+import { X } from 'lucide-react'
 import { cn } from '../../lib/cn'
 
 export function useLockBody(lock: boolean) {
@@ -49,7 +50,7 @@ export function FieldSheet({
 }: FieldSheetProps) {
   const desktop = useDesktop()
   const panelRef = useRef<HTMLDivElement>(null)
-  const [pos, setPos] = useState({ top: 0, left: 8, minWidth: 220 })
+  const [pos, setPos] = useState({ top: 0, left: 8, minWidth: 220, maxHeight: 384 })
 
   useLockBody(open && !desktop)
 
@@ -61,14 +62,20 @@ export function FieldSheet({
       if (!anchor) return
       const rect = anchor.getBoundingClientRect()
       const panelWidth = panel?.offsetWidth || Math.max(rect.width, 280)
-      const panelHeight = panel?.offsetHeight || 320
       let left = align === 'end' ? rect.right - panelWidth : rect.left
       left = Math.min(Math.max(8, left), Math.max(8, window.innerWidth - panelWidth - 8))
-      let top = rect.bottom + 6
-      if (top + panelHeight > window.innerHeight - 8 && rect.top - 6 - panelHeight > 8) {
-        top = rect.top - 6 - panelHeight
-      }
-      setPos({ top, left, minWidth: Math.max(rect.width, 220) })
+      // Prefer dropping down; only flip up when there is clearly more room there, and
+      // cap the height to the space we actually have so nothing spills off screen.
+      const below = window.innerHeight - rect.bottom - 14
+      const above = rect.top - 14
+      const flip = below < 260 && above > below
+      const maxHeight = Math.max(200, Math.min(384, flip ? above : below))
+      setPos({
+        top: flip ? Math.max(8, rect.top - 6 - maxHeight) : rect.bottom + 6,
+        left,
+        minWidth: Math.max(rect.width, 220),
+        maxHeight,
+      })
     }
     update()
     const frame = window.requestAnimationFrame(update)
@@ -105,10 +112,10 @@ export function FieldSheet({
     <div
       ref={panelRef}
       className={cn(
-        'fixed z-[80] max-h-[min(24rem,70vh)] overflow-y-auto rounded-md border border-slate-200 bg-white shadow-xl',
+        'fixed z-[80] overflow-y-auto overscroll-contain rounded-md border border-slate-200 bg-white shadow-xl',
         className,
       )}
-      style={{ top: pos.top, left: pos.left, minWidth: pos.minWidth }}
+      style={{ top: pos.top, left: pos.left, minWidth: pos.minWidth, maxHeight: pos.maxHeight }}
     >
       {children}
     </div>
@@ -117,10 +124,23 @@ export function FieldSheet({
       <button type="button" className="fixed inset-0 z-[65] bg-black/40" aria-label="Close" onClick={onClose} />
       <div
         ref={panelRef}
-        className="fixed inset-x-0 bottom-0 z-[70] max-h-[85dvh] overflow-y-auto rounded-t-2xl bg-white p-4 pb-[max(1rem,env(safe-area-inset-bottom))] shadow-2xl"
+        className="fixed inset-x-0 bottom-0 z-[70] flex max-h-[88dvh] flex-col rounded-t-2xl bg-white shadow-2xl"
       >
-        {title ? <p className="mb-3 text-sm font-semibold text-naall-navy">{title}</p> : null}
-        {children}
+        <div className="relative shrink-0 border-b border-slate-100 px-4 pb-3 pt-4">
+          <span className="absolute left-1/2 top-1.5 h-1 w-10 -translate-x-1/2 rounded-full bg-slate-200" />
+          <div className="flex items-center justify-between gap-3">
+            {title ? <p className="text-base font-bold text-naall-navy">{title}</p> : <span />}
+            <button
+              type="button"
+              onClick={onClose}
+              aria-label="Close"
+              className="grid size-8 place-items-center rounded-full bg-slate-100 text-slate-500"
+            >
+              <X className="size-4" />
+            </button>
+          </div>
+        </div>
+        <div className="min-h-0 flex-1 overflow-y-auto p-4 pb-[max(1rem,env(safe-area-inset-bottom))]">{children}</div>
       </div>
     </>
   )

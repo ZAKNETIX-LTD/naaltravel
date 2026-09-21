@@ -1,7 +1,7 @@
 import type { IncomingMessage, ServerResponse } from 'node:http'
 import { createHandler } from './http.ts'
 
-const handle = createHandler(() => process.env)
+const handle = createHandler(() => process.env, { assumeApiRoot: true })
 
 export const maxDuration = 60
 

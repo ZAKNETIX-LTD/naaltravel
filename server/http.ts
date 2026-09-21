@@ -66,7 +66,7 @@ function headerValue(req: IncomingMessage, name: string) {
   return Array.isArray(value) ? value[0] : value
 }
 
-function requestPath(req: NodeReq) {
+function requestPath(req: NodeReq, assumeApiRoot: boolean) {
   const forwarded =
     headerValue(req, 'x-forwarded-uri') ||
     headerValue(req, 'x-invoke-path') ||
@@ -80,15 +80,20 @@ function requestPath(req: NodeReq) {
       /* keep raw */
     }
   }
-  if (raw.startsWith('/api')) return raw
+  if (raw.startsWith('/api') || !assumeApiRoot) return raw
   const path = raw.startsWith('/') ? raw : `/${raw}`
   return `/api${path}`
 }
 
-export function createHandler(getEnv: () => EnvMap) {
+/**
+ * `assumeApiRoot` is for serverless entries, where the function may receive a path stripped
+ * of its `/api` prefix. As dev middleware it must stay off, otherwise every page request
+ * (including `/`) is rewritten into an API route and answered with a 404 instead of the app.
+ */
+export function createHandler(getEnv: () => EnvMap, { assumeApiRoot = false }: { assumeApiRoot?: boolean } = {}) {
   return async (req: IncomingMessage, res: ServerResponse, next?: (err?: unknown) => void) => {
     const nodeReq = req as NodeReq
-    const raw = requestPath(nodeReq)
+    const raw = requestPath(nodeReq, assumeApiRoot)
     if (!raw.startsWith('/api/')) {
       next?.()
       return
