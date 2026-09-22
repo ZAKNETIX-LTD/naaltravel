@@ -53,7 +53,14 @@ export function AirportField({
   function renderOption(airport: Airport) {
     return (
       <li key={placeKey(airport)}>
-        <button type="button" className="w-full p-3 text-left hover:bg-slate-50" onClick={() => pick(airport)}>
+        <button
+          type="button"
+          className="w-full p-3 text-left hover:bg-slate-50"
+          // Keep the search input from stealing the gesture before click fires.
+          onMouseDown={(event) => event.preventDefault()}
+          onPointerDown={(event) => event.stopPropagation()}
+          onClick={() => pick(airport)}
+        >
           <span className="block font-medium">
             {airport.city} ({airport.code})
           </span>

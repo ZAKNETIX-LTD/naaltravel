@@ -1,7 +1,7 @@
 export type CabinClass = 'economy' | 'premium' | 'business' | 'first'
 export type TripType = 'oneway' | 'roundtrip' | 'multicity'
 export type PassengerType = 'adult' | 'child' | 'infant'
-export type Gender = 'female' | 'male'
+export type Gender = 'female' | 'male' | 'other'
 
 export type Airport = {
   code: string

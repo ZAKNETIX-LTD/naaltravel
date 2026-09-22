@@ -60,6 +60,11 @@ export function Footer() {
                 Privacy policy
               </Link>
             </li>
+            <li>
+              <Link to="/delete-account" className="hover:text-white">
+                Delete account
+              </Link>
+            </li>
           </ul>
         </div>
         <div className="col-span-2 min-w-0 lg:col-span-1">

@@ -28,6 +28,7 @@ import { HoldAndFlyPage } from './pages/HoldAndFlyPage'
 import { HomePage } from './pages/HomePage'
 import { LoginPage } from './pages/LoginPage'
 import { PrivacyPage } from './pages/PrivacyPage'
+import { DeleteAccountPage } from './pages/DeleteAccountPage'
 import { SearchResultsPage } from './pages/SearchResultsPage'
 import { TermsPage } from './pages/TermsPage'
 import { UmrahPage } from './pages/UmrahPage'
@@ -71,6 +72,8 @@ export default function App() {
         <Route path="/contact" element={<ContactPage />} />
         <Route path="/terms" element={<TermsPage />} />
         <Route path="/privacy" element={<PrivacyPage />} />
+        <Route path="/delete-account" element={<DeleteAccountPage />} />
+        <Route path="/account-deletion" element={<DeleteAccountPage />} />
       </Route>
     </Routes>
   )

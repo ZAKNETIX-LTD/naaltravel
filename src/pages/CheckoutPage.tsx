@@ -20,7 +20,7 @@ const passengerSchema = z.object({
   firstName: z.string().min(2, 'Enter a first name'),
   lastName: z.string().min(2, 'Enter a last name'),
   middleName: z.string().optional(),
-  gender: z.enum(['female', 'male']),
+  gender: z.enum(['female', 'male', 'other']),
   dateOfBirth: z.string().min(1, 'Enter date of birth'),
   nationality: z.string().min(2, 'Select nationality'),
   passportNumber: z.string().optional(),
@@ -461,6 +461,7 @@ export function CheckoutPage() {
                 <select className={inputClass} {...form.register(`passengers.${index}.gender`)}>
                   <option value="female">Female</option>
                   <option value="male">Male</option>
+                  <option value="other">Other</option>
                 </select>
               </label>
               <label className="block text-sm font-medium text-slate-600">

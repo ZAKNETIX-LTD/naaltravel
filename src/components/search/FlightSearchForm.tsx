@@ -131,7 +131,7 @@ export function FlightSearchForm({ compact = false }: { compact?: boolean }) {
 
   const fields =
     search.tripType === 'multicity' ? (
-      <div className={cn('overflow-y-auto pr-1', compact ? 'max-h-[32vh] space-y-3' : 'max-h-[40vh] space-y-6 md:space-y-3')}>
+      <div className={cn(compact ? 'max-h-[32vh] space-y-3 overflow-y-auto pr-1 md:max-h-none' : 'space-y-6 md:space-y-3')}>
         {legs.map((leg, index) => (
           <div key={index} className="grid grid-cols-2 gap-3 lg:grid-cols-[minmax(0,1fr)_28px_minmax(0,1fr)_auto] lg:items-end">
             <AirportField
@@ -184,9 +184,9 @@ export function FlightSearchForm({ compact = false }: { compact?: boolean }) {
       <div
         className={cn(
           compact
-            ? 'grid grid-cols-2 items-end gap-2 sm:flex sm:flex-wrap sm:gap-x-4 sm:gap-y-1'
+            ? 'grid grid-cols-1 items-end gap-2 sm:flex sm:flex-wrap sm:gap-x-4 sm:gap-y-1'
             : cn(
-                'grid grid-cols-2 lg:items-end gap-2 sm:gap-4 lg:gap-6',
+                'grid grid-cols-1 lg:items-end gap-2 sm:gap-4 lg:gap-6',
                 search.tripType === 'roundtrip'
                   ? 'lg:grid-cols-[1fr_32px_1fr_1fr_1fr_1fr]'
                   : 'lg:grid-cols-[1fr_32px_1fr_1fr_1fr]',

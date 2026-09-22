@@ -93,18 +93,28 @@ export function FieldSheet({
     const onKey = (event: KeyboardEvent) => {
       if (event.key === 'Escape') onClose()
     }
-    const onPointerDown = (event: PointerEvent) => {
-      const target = event.target as Node
-      if (anchorRef.current?.contains(target) || panelRef.current?.contains(target)) return
-      onClose()
-    }
     document.addEventListener('keydown', onKey)
-    document.addEventListener('pointerdown', onPointerDown)
+
+    // Mobile sheet already closes via the backdrop button. Only wire outside-click
+    // dismissal on desktop, and defer it so the opening click cannot dismiss immediately.
+    let removeOutside: (() => void) | undefined
+    const timer = window.setTimeout(() => {
+      if (!desktop) return
+      const onPointerDown = (event: PointerEvent) => {
+        const target = event.target as Node
+        if (anchorRef.current?.contains(target) || panelRef.current?.contains(target)) return
+        onClose()
+      }
+      document.addEventListener('pointerdown', onPointerDown)
+      removeOutside = () => document.removeEventListener('pointerdown', onPointerDown)
+    }, 0)
+
     return () => {
       document.removeEventListener('keydown', onKey)
-      document.removeEventListener('pointerdown', onPointerDown)
+      window.clearTimeout(timer)
+      removeOutside?.()
     }
-  }, [open, onClose, anchorRef])
+  }, [open, onClose, anchorRef, desktop])
 
   if (!open || typeof document === 'undefined') return null
 
@@ -116,6 +126,7 @@ export function FieldSheet({
         className,
       )}
       style={{ top: pos.top, left: pos.left, minWidth: pos.minWidth, maxHeight: pos.maxHeight }}
+      onPointerDown={(event) => event.stopPropagation()}
     >
       {children}
     </div>
@@ -125,6 +136,7 @@ export function FieldSheet({
       <div
         ref={panelRef}
         className="fixed inset-x-0 bottom-0 z-[70] flex max-h-[88dvh] flex-col rounded-t-2xl bg-white shadow-2xl"
+        onPointerDown={(event) => event.stopPropagation()}
       >
         <div className="relative shrink-0 border-b border-slate-100 px-4 pb-3 pt-4">
           <span className="absolute left-1/2 top-1.5 h-1 w-10 -translate-x-1/2 rounded-full bg-slate-200" />

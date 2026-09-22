@@ -12,9 +12,13 @@ export function LoginPage() {
   const navigate = useNavigate()
   const login = useSessionStore((state) => state.login)
   const [mode, setMode] = useState<'login' | 'register'>('login')
-  const [name, setName] = useState('')
+  const [firstName, setFirstName] = useState('')
+  const [lastName, setLastName] = useState('')
   const [email, setEmail] = useState('')
+  const [phone, setPhone] = useState('')
   const [password, setPassword] = useState('')
+  const [confirmPassword, setConfirmPassword] = useState('')
+  const [agreed, setAgreed] = useState(false)
   const [showPassword, setShowPassword] = useState(false)
   const [error, setError] = useState('')
   const [pending, setPending] = useState(false)
@@ -22,16 +26,48 @@ export function LoginPage() {
   async function onSubmit(event: FormEvent) {
     event.preventDefault()
     setError('')
+
+    if (mode === 'register') {
+      if (!firstName.trim() || !lastName.trim()) {
+        setError('First name and last name are required.')
+        return
+      }
+      if (!phone.trim() || phone.replace(/\D/g, '').length < 10) {
+        setError('Enter a valid phone number.')
+        return
+      }
+      if (password.length < 8) {
+        setError('Password must be at least 8 characters.')
+        return
+      }
+      if (password !== confirmPassword) {
+        setError('Passwords do not match.')
+        return
+      }
+      if (!agreed) {
+        setError('Accept the terms and privacy notice to continue.')
+        return
+      }
+    }
+
     setPending(true)
     try {
       const path = mode === 'register' ? '/api/auth/register' : '/api/auth/login'
-      const data = await api<{ token: string; user: { name: string; email: string; role: 'user' | 'admin' } }>(
-        path,
-        {
-          method: 'POST',
-          body: JSON.stringify(mode === 'register' ? { name, email, password } : { email, password }),
-        },
-      )
+      const body =
+        mode === 'register'
+          ? {
+              firstName: firstName.trim(),
+              lastName: lastName.trim(),
+              email: email.trim().toLowerCase(),
+              phone: phone.trim(),
+              password,
+              confirmPassword,
+            }
+          : { email: email.trim().toLowerCase(), password }
+      const data = await api<{ token: string; user: { name: string; email: string; role: 'user' | 'admin' } }>(path, {
+        method: 'POST',
+        body: JSON.stringify(body),
+      })
       login(data)
       navigate(data.user.role === 'admin' ? '/admin' : '/bookings')
     } catch (err) {
@@ -67,21 +103,35 @@ export function LoginPage() {
               DXB
             </p>
             <p className="mt-4 text-sm leading-6 text-[#6f675c]">
-              {mode === 'register' ? 'Create an account to keep your trips with you.' : 'Sign in with the email on your booking.'}
+              {mode === 'register'
+                ? 'Create an account with the details the desk will use on your bookings.'
+                : 'Sign in with the email on your booking.'}
             </p>
 
             <form onSubmit={onSubmit} className="mt-7 space-y-4">
               {mode === 'register' ? (
-                <label className="block text-sm font-medium text-[#5c554b]">
-                  Full name
-                  <input
-                    required
-                    autoComplete="name"
-                    value={name}
-                    onChange={(event) => setName(event.target.value)}
-                    className={fieldClass}
-                  />
-                </label>
+                <div className="grid grid-cols-2 gap-3">
+                  <label className="block text-sm font-medium text-[#5c554b]">
+                    First name
+                    <input
+                      required
+                      autoComplete="given-name"
+                      value={firstName}
+                      onChange={(event) => setFirstName(event.target.value)}
+                      className={fieldClass}
+                    />
+                  </label>
+                  <label className="block text-sm font-medium text-[#5c554b]">
+                    Last name
+                    <input
+                      required
+                      autoComplete="family-name"
+                      value={lastName}
+                      onChange={(event) => setLastName(event.target.value)}
+                      className={fieldClass}
+                    />
+                  </label>
+                </div>
               ) : null}
               <label className="block text-sm font-medium text-[#5c554b]">
                 Email
@@ -94,6 +144,20 @@ export function LoginPage() {
                   className={fieldClass}
                 />
               </label>
+              {mode === 'register' ? (
+                <label className="block text-sm font-medium text-[#5c554b]">
+                  Phone
+                  <input
+                    required
+                    type="tel"
+                    autoComplete="tel"
+                    placeholder="+234 801 234 5678"
+                    value={phone}
+                    onChange={(event) => setPhone(event.target.value)}
+                    className={fieldClass}
+                  />
+                </label>
+              ) : null}
               <label className="block text-sm font-medium text-[#5c554b]">
                 Password
                 <div className="relative">
@@ -101,7 +165,7 @@ export function LoginPage() {
                     required
                     type={showPassword ? 'text' : 'password'}
                     autoComplete={mode === 'register' ? 'new-password' : 'current-password'}
-                    minLength={6}
+                    minLength={mode === 'register' ? 8 : 6}
                     value={password}
                     onChange={(event) => setPassword(event.target.value)}
                     className={cn(fieldClass, 'pr-12')}
@@ -116,6 +180,41 @@ export function LoginPage() {
                   </button>
                 </div>
               </label>
+              {mode === 'register' ? (
+                <label className="block text-sm font-medium text-[#5c554b]">
+                  Confirm password
+                  <input
+                    required
+                    type={showPassword ? 'text' : 'password'}
+                    autoComplete="new-password"
+                    minLength={8}
+                    value={confirmPassword}
+                    onChange={(event) => setConfirmPassword(event.target.value)}
+                    className={fieldClass}
+                  />
+                </label>
+              ) : null}
+              {mode === 'register' ? (
+                <label className="flex cursor-pointer items-start gap-2 text-sm leading-5 text-[#5c554b]">
+                  <input
+                    type="checkbox"
+                    checked={agreed}
+                    onChange={(event) => setAgreed(event.target.checked)}
+                    className="mt-1 accent-naall-navy"
+                  />
+                  <span>
+                    I agree to NAALL{' '}
+                    <Link to="/terms" className="font-semibold text-naall-navy underline">
+                      terms
+                    </Link>{' '}
+                    and{' '}
+                    <Link to="/privacy" className="font-semibold text-naall-navy underline">
+                      privacy notice
+                    </Link>
+                    .
+                  </span>
+                </label>
+              ) : null}
               {error ? (
                 <p className="text-sm text-red-700" role="alert">
                   {error}
