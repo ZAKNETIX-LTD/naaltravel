@@ -8,7 +8,11 @@ export function Footer() {
     <footer className="mt-auto bg-naall-deep text-white">
       <div className="mx-auto grid max-w-6xl grid-cols-2 gap-8 px-4 py-10 lg:grid-cols-[1.3fr_1fr_1fr_1.2fr] lg:gap-10 lg:py-12">
         <div className="col-span-2 min-w-0 lg:col-span-1">
-          <img src={logo} alt={brand.name} className="mb-4 h-12 w-auto rounded-xl bg-white p-2 sm:h-16" />
+          <img
+            src={logo}
+            alt={brand.name}
+            className="mb-4 h-14 w-auto max-w-[12rem] rounded-xl bg-white object-contain object-left p-2 sm:h-16 sm:max-w-[14rem]"
+          />
           <p className="font-display text-lg italic text-naall-gold-light">{brand.tagline}</p>
           <p className="mt-3 text-sm text-white/70">RC {brand.rc}</p>
         </div>

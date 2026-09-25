@@ -2,7 +2,6 @@ import { useEffect, useState } from 'react'
 import { Link, NavLink, useLocation, useNavigate } from 'react-router-dom'
 import { Menu, X } from 'lucide-react'
 import logo from '../../assets/brand/logo.png'
-import appIcon from '../../assets/brand/app-icon.png'
 import { brand } from '../../lib/brand'
 import { cn } from '../../lib/cn'
 import { useSessionStore } from '../../store/sessionStore'
@@ -32,9 +31,12 @@ export function Header() {
   return (
     <header className="sticky top-0 z-50 w-full max-w-[100vw] bg-white pt-[env(safe-area-inset-top)]">
       <div className="flex h-14 w-full min-w-0 items-center gap-2 px-3 sm:h-16 sm:px-6 lg:h-20 lg:gap-8 lg:px-8">
-        <NavLink to="/" className="shrink-0" onClick={() => setMenuOpen(false)}>
-          <img src={appIcon} alt="" className="size-8 rounded-lg sm:size-9 lg:hidden" />
-          <img src={logo} alt={brand.name} className="hidden h-10 w-auto lg:block" />
+        <NavLink to="/" className="flex min-w-0 shrink-0 items-center" onClick={() => setMenuOpen(false)}>
+          <img
+            src={logo}
+            alt={brand.name}
+            className="h-9 w-auto max-w-[7.5rem] object-contain object-left sm:h-10 sm:max-w-[9rem] lg:h-12 lg:max-w-[11rem]"
+          />
         </NavLink>
 
         <nav className="hidden h-full min-w-0 flex-1 lg:ml-[5%] lg:block" aria-label="Primary">

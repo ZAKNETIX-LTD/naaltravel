@@ -157,7 +157,7 @@ export function AdminLayout() {
           >
             <Menu className="size-5" />
           </button>
-          <img src={logo} alt="" className="hidden h-8 w-auto sm:block" />
+          <img src={logo} alt="" className="hidden h-10 w-auto max-w-[10rem] object-contain object-left sm:block" />
           <p className="truncate text-sm font-medium text-slate-600">{user?.name}</p>
           <div className="ml-auto flex items-center gap-2">
             <button

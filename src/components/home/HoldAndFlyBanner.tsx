@@ -24,12 +24,16 @@ export function HoldAndFlyBanner() {
       <img
         src={logo}
         alt={brand.name}
-        className="absolute top-[7%] left-[5%] z-30 hidden max-h-[4.25rem] w-auto max-w-44 object-contain object-left md:block"
+        className="absolute top-[7%] left-[5%] z-30 hidden h-auto max-h-[5.5rem] w-auto max-w-[12rem] object-contain object-left md:block"
       />
 
       <div className="relative z-20 md:flex md:h-full md:items-center md:justify-start md:px-20">
         <div>
-          <img src={logo} alt={brand.name} className="mb-5 mt-2 h-auto w-24 md:hidden" />
+          <img
+            src={logo}
+            alt={brand.name}
+            className="mb-5 mt-2 h-auto w-28 max-w-[40vw] object-contain object-left md:hidden"
+          />
           <h2 className="text-[28px] font-bold text-naall-deep sm:text-3xl md:hidden">{headline}</h2>
           <h2 className="relative hidden font-bold whitespace-nowrap md:block md:text-[3.75vw] lg:text-[4vw] xl:text-[4.25vw]">
             <span className="invisible">{headline}</span>
