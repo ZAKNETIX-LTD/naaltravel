@@ -1,0 +1,30 @@
+# SPA + optional proxy for Amadeus APIs (Apache has no Vercel serverless).
+# Requires: mod_rewrite. Proxy needs mod_proxy + mod_proxy_http + SSLProxyEngine.
+
+<IfModule mod_rewrite.c>
+  RewriteEngine On
+  RewriteBase /
+
+  # If proxy modules exist, forward Amadeus/airport APIs to Vercel
+  <IfModule mod_proxy.c>
+    SSLProxyEngine On
+    RewriteRule ^api/(amadeus/.*)$ https://naaltravel.vercel.app/api/$1 [P,L]
+    RewriteRule ^api/airports(.*)$ https://naaltravel.vercel.app/api/airports$1 [P,L]
+    RewriteRule ^api/flights/(.*)$ https://naaltravel.vercel.app/api/flights/$1 [P,L]
+  </IfModule>
+
+  # Keep real files and folders (assets, payment-return.html, etc.)
+  RewriteCond %{REQUEST_FILENAME} -f [OR]
+  RewriteCond %{REQUEST_FILENAME} -d
+  RewriteRule ^ - [L]
+
+  # Do not rewrite remaining /api (desk APIs are on server.naalltravels.com)
+  RewriteRule ^api(/|$) - [L]
+
+  # Everything else → React app
+  RewriteRule ^ index.html [L]
+</IfModule>
+
+<IfModule !mod_rewrite.c>
+  ErrorDocument 404 /index.html
+</IfModule>

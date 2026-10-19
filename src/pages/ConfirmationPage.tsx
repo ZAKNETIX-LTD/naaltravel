@@ -1,65 +1,42 @@
-import { Link, useParams } from 'react-router-dom'
+import { Link, useLocation, useParams } from 'react-router-dom'
 import { useQuery } from '@tanstack/react-query'
-import { CircleCheck } from 'lucide-react'
-import { formatDate, formatMoney } from '../lib/format'
 import { api, qs } from '../lib/api'
 import { brand } from '../lib/brand'
+import { holdDeposit } from '../lib/pricing'
 import { useBookingStore } from '../store/bookingStore'
+import { BookingItineraryView, legsFromOffers } from '../components/booking/BookingItineraryView'
+import type { ItineraryLegSnapshot } from '../lib/itinerarySnapshot'
 import type { DeskBooking } from '../admin/types'
+
+type DeskBookingWithItinerary = DeskBooking & {
+  itinerary?: ItineraryLegSnapshot[]
+  paymentRef?: string
+}
 
 export function ConfirmationPage() {
   const { reference } = useParams()
-  const local = useBookingStore((state) =>
-    state.bookings.find((item) => item.reference === reference),
-  )
+  const location = useLocation()
+  const paidState = (location.state as { paid?: boolean; emailSent?: boolean; holdAndFly?: boolean } | null) || {}
+  const local = useBookingStore((state) => state.bookings.find((item) => item.reference === reference))
   const remote = useQuery({
     queryKey: ['public', 'booking', reference],
-    queryFn: () => api<{ booking: DeskBooking }>(`/api/bookings/lookup${qs({ reference })}`),
+    queryFn: () => api<{ booking: DeskBookingWithItinerary }>(`/api/bookings/lookup${qs({ reference })}`),
     enabled: Boolean(reference) && !local,
     retry: false,
   })
   const desk = remote.data?.booking
+  const holdAndFly = paidState.holdAndFly ?? local?.holdAndFly ?? Boolean(desk?.holdAndFly)
 
-  if (local) {
+  if (remote.isLoading && !local) {
     return (
-      <div className="mx-auto max-w-2xl px-4 py-12">
-        <div className="rounded-3xl border border-slate-200 bg-white p-5 text-center shadow-sm sm:p-8">
-          <CircleCheck className="mx-auto mb-4 size-12 text-emerald-600" />
-          <p className="text-sm font-semibold uppercase tracking-wide text-naall-gold">Booking confirmed</p>
-          <h1 className="mt-2 text-2xl font-bold text-naall-navy sm:text-3xl">{local.reference}</h1>
-          <p className="mt-3 text-slate-600">
-            {brand.shortName} has reserved this itinerary for {local.passengers.length} passenger
-            {local.passengers.length > 1 ? 's' : ''}.
-          </p>
-          <div className="mt-6 rounded-2xl bg-naall-mist p-4 text-left text-sm text-slate-700">
-            <p>
-              {local.search.from?.city} → {local.search.to?.city}
-            </p>
-            <p>{formatDate(local.search.departDate)}</p>
-            {local.holdAndFly ? (
-              <p className="mt-2 text-sm font-semibold text-emerald-700">{brand.holdAndFly} deposit plan</p>
-            ) : null}
-            <p className="mt-2 font-bold text-naall-navy">{formatMoney(local.total, local.currency)}</p>
-            <p className="mt-1">Sent to {local.contactEmail}</p>
-          </div>
-          <Link
-            to="/bookings"
-            className="mt-6 inline-flex rounded-xl bg-naall-navy px-5 py-2.5 text-sm font-semibold text-white"
-          >
-            See my bookings
-          </Link>
-        </div>
+      <div className="mx-auto max-w-xl px-4 py-20 text-center">
+        <div className="mx-auto mb-4 size-10 animate-spin rounded-full border-2 border-naall-navy border-t-transparent" />
+        <p className="text-slate-600">Looking up that booking…</p>
       </div>
     )
   }
 
-  if (remote.isLoading) {
-    return (
-      <div className="mx-auto max-w-xl px-4 py-16 text-center text-slate-600">Looking up that booking…</div>
-    )
-  }
-
-  if (!desk) {
+  if (!local && !desk) {
     return (
       <div className="mx-auto max-w-xl px-4 py-16 text-center">
         <p className="mb-4 text-slate-600">We could not find that booking.</p>
@@ -70,28 +47,88 @@ export function ConfirmationPage() {
     )
   }
 
+  const currency = local?.currency || desk?.currency || brand.currency
+  const fareTotal = local?.total ?? desk?.fareTotal ?? desk?.amount ?? 0
+  const amountPaid = local
+    ? holdAndFly
+      ? holdDeposit(fareTotal, brand.holdDepositPercent)
+      : fareTotal
+    : desk?.amountPaid ?? fareTotal
+  const balanceDue = local
+    ? holdAndFly
+      ? Math.max(0, fareTotal - amountPaid)
+      : 0
+    : desk?.balanceDue ?? Math.max(0, fareTotal - amountPaid)
+
+  const legs: ItineraryLegSnapshot[] =
+    (desk?.itinerary && desk.itinerary.length ? desk.itinerary : null) ||
+    (local ? legsFromOffers(local.outbound, local.inbound) : []) ||
+    []
+
+  const fallbackLegs: ItineraryLegSnapshot[] =
+    legs.length > 0
+      ? legs
+      : [
+          {
+            direction: 'outbound',
+            from: local?.search.from?.code || desk?.origin || '—',
+            to: local?.search.to?.code || desk?.destination || '—',
+            fromCity: local?.search.from?.city || desk?.route?.split('→')[0]?.trim(),
+            toCity: local?.search.to?.city || desk?.route?.split('→')[1]?.trim(),
+            departAt: local?.search.departDate || desk?.departDate || '',
+            arriveAt: '',
+            flightNumber: local?.outbound.flightNumber || '',
+            airlineCode: local?.outbound.airline.code || '',
+            airlineName: local?.outbound.airline.name || desk?.airline || '',
+            cabin: local?.search.cabin || desk?.cabin || 'economy',
+          },
+          ...(local?.search.returnDate || desk?.returnDate
+            ? [
+                {
+                  direction: 'return' as const,
+                  from: local?.search.to?.code || desk?.destination || '—',
+                  to: local?.search.from?.code || desk?.origin || '—',
+                  fromCity: local?.search.to?.city,
+                  toCity: local?.search.from?.city,
+                  departAt: local?.search.returnDate || desk?.returnDate || '',
+                  arriveAt: '',
+                  flightNumber: local?.inbound?.flightNumber || '',
+                  airlineCode: local?.inbound?.airline.code || local?.outbound.airline.code || '',
+                  airlineName: local?.inbound?.airline.name || desk?.airline || '',
+                  cabin: local?.search.cabin || desk?.cabin || 'economy',
+                },
+              ]
+            : []),
+        ]
+
+  const customerName = local
+    ? `${local.passengers[0]?.firstName || ''} ${local.passengers[0]?.lastName || ''}`.trim() || 'Guest'
+    : desk?.customerName || 'Guest'
+
   return (
-    <div className="mx-auto max-w-2xl px-4 py-12">
-      <div className="rounded-3xl border border-slate-200 bg-white p-5 text-center shadow-sm sm:p-8">
-        <CircleCheck className="mx-auto mb-4 size-12 text-emerald-600" />
-        <p className="text-sm font-semibold uppercase tracking-wide text-naall-gold">Booking confirmed</p>
-        <h1 className="mt-2 text-2xl font-bold text-naall-navy sm:text-3xl">{desk.reference}</h1>
-        <p className="mt-3 text-slate-600">
-          {brand.shortName} has reserved this itinerary for {desk.customerName}.
-        </p>
-        <div className="mt-6 rounded-2xl bg-naall-mist p-4 text-left text-sm text-slate-700">
-          <p>{desk.route}</p>
-          <p>{formatDate(desk.departDate)}</p>
-          <p className="mt-2 font-bold text-naall-navy">{formatMoney(desk.amount)}</p>
-          <p className="mt-1">Sent to {desk.email}</p>
-        </div>
-        <Link
-          to="/bookings"
-          className="mt-6 inline-flex rounded-xl bg-naall-navy px-5 py-2.5 text-sm font-semibold text-white"
-        >
-          See my bookings
-        </Link>
-      </div>
+    <div className="bg-[#eef1f6] px-3 py-8 sm:px-4 sm:py-12">
+      <BookingItineraryView
+        reference={local?.reference || desk?.reference || reference || ''}
+        customerName={customerName}
+        email={local?.contactEmail || desk?.email}
+        emailSent={paidState.emailSent}
+        holdAndFly={holdAndFly}
+        airline={local?.outbound.airline.name || desk?.airline}
+        cabin={local?.search.cabin || desk?.cabin}
+        fareTotal={fareTotal}
+        amountPaid={amountPaid}
+        balanceDue={balanceDue}
+        currency={currency}
+        paymentRef={desk?.paymentRef}
+        passengers={
+          local?.passengers ||
+          desk?.passengers ||
+          [{ firstName: customerName.split(' ')[0], lastName: customerName.split(' ').slice(1).join(' '), type: 'adult' }]
+        }
+        legs={fallbackLegs}
+        outbound={local?.outbound}
+        inbound={local?.inbound}
+      />
     </div>
   )
 }

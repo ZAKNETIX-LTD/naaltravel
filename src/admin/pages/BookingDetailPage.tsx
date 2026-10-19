@@ -351,9 +351,10 @@ export function BookingDetailPage() {
             </button>
           </Panel>
           <Panel>
-            <h2 className="text-sm font-bold text-naall-navy">Issue ticket</h2>
+            <h2 className="text-sm font-bold text-naall-navy">Record tickets (desk only)</h2>
             <p className="mt-1 text-xs text-slate-500">
-              Automatic GDS issuance is not live on this Amadeus desk. Staff can still store ticket numbers.
+              Checkout only books on the NAALL ledger. Automatic GDS issuance is not live — enter ticket numbers after
+              the desk tickets manually.
             </p>
             <Field label="Ticket numbers" className="mt-3">
               <input
@@ -365,12 +366,9 @@ export function BookingDetailPage() {
             </Field>
             <label className="mt-3 flex items-center gap-2 text-sm text-slate-600">
               <input type="checkbox" checked={emailPassenger} onChange={(event) => setEmailPassenger(event.target.checked)} />
-              Send e-ticket email
+              Note: passenger email requested
             </label>
             <div className="mt-3 flex flex-wrap gap-2">
-              <button type="button" className={btnGhost} onClick={() => issue.mutate(true)}>
-                Issue automatically
-              </button>
               <button type="button" className={btnPrimary} onClick={() => issue.mutate(false)}>
                 Save ticket numbers
               </button>

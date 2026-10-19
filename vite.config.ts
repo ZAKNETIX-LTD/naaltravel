@@ -5,4 +5,8 @@ import { amadeusApiPlugin } from './server/plugin.ts'
 
 export default defineConfig({
   plugins: [react(), tailwindcss(), amadeusApiPlugin()],
+  server: {
+    host: true,
+    port: 5173,
+  },
 })

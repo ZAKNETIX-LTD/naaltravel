@@ -1,6 +1,8 @@
 import { useSessionStore } from '../store/sessionStore'
 
-export const API_URL = 'https://server.naalltravels.com'
+/** Production desk API — required so Play Store /delete-account works on Vercel. */
+const DEFAULT_API = import.meta.env.PROD ? 'https://server.naalltravels.com' : 'http://localhost:34567'
+export const API_URL = (import.meta.env.VITE_API_URL || DEFAULT_API).replace(/\/$/, '')
 
 export class ApiError extends Error {
   status: number

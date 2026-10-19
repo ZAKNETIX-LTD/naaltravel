@@ -1,1 +1,4 @@
-export { default, maxDuration } from '../../server/vercelHandler.ts'
+import { createApiHandler, maxDuration } from '../../server/vercelHandler.ts'
+
+export { maxDuration }
+export default createApiHandler('/api/amadeus/nearby-dates')

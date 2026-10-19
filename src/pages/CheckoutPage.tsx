@@ -110,7 +110,6 @@ export function CheckoutPage() {
   const outbound = useBookingStore((state) => state.outbound)
   const inbound = useBookingStore((state) => state.inbound)
   const selectedLegs = useBookingStore((state) => state.selectedLegs)
-  const addBooking = useBookingStore((state) => state.addBooking)
   const selectOutbound = useBookingStore((state) => state.selectOutbound)
   const setPricedOffer = useBookingStore((state) => state.setPricedOffer)
   const [holdAndFly, setHoldAndFly] = useState(false)
@@ -310,62 +309,29 @@ export function CheckoutPage() {
     const first = values.passengers[0]
     const customerName = `${first.firstName} ${first.lastName}`.trim()
     const fare = pricedTotal ?? total
-    try {
-      await api('/api/bookings', {
-        method: 'POST',
-        body: JSON.stringify({
-          reference,
-          customerName,
-          email: values.contactEmail,
-          phone: values.contactPhone,
-          route: `${originCity} → ${destinationCity}`,
-          origin: originCode,
-          destination: destinationCode,
-          departDate: search.departDate,
-          returnDate: search.returnDate || '',
-          cabin: search.cabin,
-          amount: canHold && holdAndFly ? deposit : fare,
-          currency: fareCurrency,
-          airline: bookedOutbound.airline.name,
-          passengers: values.passengers.map((person) => ({
-            firstName: person.firstName,
-            lastName: person.lastName,
-            type: person.type,
-            dateOfBirth: person.dateOfBirth,
-            nationality: person.nationality,
-            passportNumber: person.passportNumber,
-            idDocumentNumber: person.idDocumentNumber,
-          })),
-          notes: canHold && holdAndFly ? `${brand.holdAndFly} deposit` : '',
-          status: 'confirmed',
-          paymentStatus: 'unpaid',
-          holdAndFly: canHold && holdAndFly,
-          fareTotal: fare,
-          amountPaid: 0,
-        }),
-      })
-    } catch (err) {
-      setSaving(false)
-      setSaveError(err instanceof Error ? err.message : 'Could not save this booking.')
-      return
-    }
     void captureLead(values.contactEmail, customerName)
-    addBooking({
-      reference,
-      createdAt: new Date().toISOString(),
-      search,
-      outbound: bookedOutbound,
-      inbound: bookedInbound,
-      extraLegs: isMulti ? selectedLegs.slice(1) : undefined,
-      holdAndFly: canHold && holdAndFly,
-      contactEmail: values.contactEmail,
-      contactPhone: values.contactPhone,
-      passengers: values.passengers,
-      total: fare,
-      currency: fareCurrency,
-      pricedOffer: useBookingStore.getState().pricedOffer,
+    setSaving(false)
+    navigate('/payment', {
+      state: {
+        draft: {
+          reference,
+          search,
+          outbound: bookedOutbound,
+          inbound: bookedInbound,
+          extraLegs: isMulti ? selectedLegs.slice(1) : undefined,
+          holdAndFly: canHold && holdAndFly,
+          contactEmail: values.contactEmail,
+          contactPhone: values.contactPhone,
+          passengers: values.passengers,
+          fareTotal: fare,
+          currency: fareCurrency,
+          originCode,
+          destinationCode,
+          originCity,
+          destinationCity,
+        },
+      },
     })
-    navigate(`/confirmation/${reference}`)
   }
 
   const inputClass = 'mt-1 w-full min-h-11 rounded-xl border border-slate-200 px-3 py-3 text-naall-ink'
@@ -536,7 +502,7 @@ export function CheckoutPage() {
           disabled={pricing || saving || Boolean(priceError)}
           className="w-full rounded-xl bg-naall-gold px-6 py-3 text-sm font-bold text-naall-deep hover:bg-naall-gold-light disabled:cursor-not-allowed disabled:opacity-60 sm:w-auto"
         >
-          {pricing ? 'Revalidating fare…' : saving ? 'Saving booking…' : 'Continue'}
+          {pricing ? 'Revalidating fare…' : saving ? 'Preparing…' : 'Continue to payment'}
         </button>
         {saveError ? <p className="text-sm text-red-600">{saveError}</p> : null}
       </form>
@@ -564,7 +530,7 @@ export function CheckoutPage() {
         {priceNote ? <p className="mt-2 text-xs font-medium text-amber-800">{priceNote}</p> : null}
         {priceError ? <p className="mt-2 text-xs text-red-600">{priceError}</p> : null}
         <p className="mt-2 text-xs text-slate-500">
-          Live Amadeus fare. Ticketing is not enabled on this account — after this step the reservation is saved unpaid on the NAALL desk until payment is collected.
+          Live Amadeus fare. Next you pay with Paystack. {brand.shortName} creates a desk reservation only — airline tickets are issued later by the desk.
         </p>
       </aside>
     </div>

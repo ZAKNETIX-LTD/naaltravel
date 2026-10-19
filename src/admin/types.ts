@@ -40,12 +40,27 @@ export type DeskBooking = {
   returnDate: string
   cabin: string
   amount: number
+  currency?: string
   paymentRef: string
   airline: string
   orderId: string
   ticketNumbers: string[]
   hotelName: string
   passengers: DeskPassenger[]
+  itinerary?: Array<{
+    direction?: string
+    from?: string
+    to?: string
+    fromCity?: string
+    toCity?: string
+    departAt?: string
+    arriveAt?: string
+    flightNumber?: string
+    airlineCode?: string
+    airlineName?: string
+    cabin?: string
+    baggage?: string
+  }>
   createdAt: string
   lastSyncedAt: string
   notes: string

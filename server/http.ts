@@ -66,6 +66,28 @@ function headerValue(req: IncomingMessage, name: string) {
   return Array.isArray(value) ? value[0] : value
 }
 
+const ALLOWED_ORIGINS = new Set([
+  'https://naalltravels.com',
+  'https://www.naalltravels.com',
+  'https://naaltravel.vercel.app',
+  'http://localhost:5173',
+  'http://127.0.0.1:5173',
+])
+
+function applyCors(req: IncomingMessage, res: ServerResponse) {
+  const origin = headerValue(req, 'origin')
+  // Reflect known frontends; otherwise * so Apache→Vercel search still works after deploy.
+  if (origin && ALLOWED_ORIGINS.has(origin)) {
+    res.setHeader('Access-Control-Allow-Origin', origin)
+    res.setHeader('Vary', 'Origin')
+  } else {
+    res.setHeader('Access-Control-Allow-Origin', '*')
+  }
+  res.setHeader('Access-Control-Allow-Methods', 'GET,HEAD,POST,OPTIONS')
+  res.setHeader('Access-Control-Allow-Headers', 'Content-Type, Authorization')
+  res.setHeader('Access-Control-Max-Age', '86400')
+}
+
 function requestPath(req: NodeReq, assumeApiRoot: boolean) {
   const forwarded =
     headerValue(req, 'x-forwarded-uri') ||
@@ -96,6 +118,13 @@ export function createHandler(getEnv: () => EnvMap, { assumeApiRoot = false }: {
     const raw = requestPath(nodeReq, assumeApiRoot)
     if (!raw.startsWith('/api/')) {
       next?.()
+      return
+    }
+
+    applyCors(req, res)
+    if (req.method === 'OPTIONS') {
+      res.statusCode = 204
+      res.end()
       return
     }
 

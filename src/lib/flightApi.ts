@@ -40,6 +40,23 @@ export type NearbyDatesResult = {
   skipped?: boolean
 }
 
+/**
+ * Amadeus/airport search runs on Vercel serverless (`/api/...`).
+ * Apache hosts like naalltravels.com have no those functions — call Vercel instead.
+ */
+function searchApiUrl(path: string) {
+  const configured = String(import.meta.env.VITE_SEARCH_API_URL || '').replace(/\/$/, '')
+  if (configured) return `${configured}${path}`
+
+  if (typeof window !== 'undefined') {
+    const host = window.location.hostname
+    if (host === 'naalltravels.com' || host === 'www.naalltravels.com') {
+      return `https://naaltravel.vercel.app${path}`
+    }
+  }
+  return path
+}
+
 async function readError(response: Response) {
   try {
     const body = (await response.json()) as { error?: string }
@@ -98,7 +115,7 @@ type SearchJson = {
 }
 
 async function postFlightSearch(search: FlightSearch, extras: { max?: number; rangeDays?: number } = {}) {
-  const response = await fetch('/api/amadeus/search', {
+  const response = await fetch(searchApiUrl('/api/amadeus/search'), {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(searchToApiPayload(search, extras)),
@@ -164,7 +181,7 @@ export type FlightPriceResponse = {
 }
 
 export async function priceFlightOffers(flightOffers: unknown[]): Promise<FlightPriceResponse> {
-  const response = await fetch('/api/amadeus/price', {
+  const response = await fetch(searchApiUrl('/api/amadeus/price'), {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({
@@ -209,7 +226,7 @@ export async function priceFlightOffers(flightOffers: unknown[]): Promise<Flight
 
 export async function fetchNearbyDatePrices(search: FlightSearch): Promise<NearbyDatesResult> {
   if (search.tripType === 'multicity') return { mode: 'list', dates: [], skipped: true }
-  const response = await fetch('/api/amadeus/nearby-dates', {
+  const response = await fetch(searchApiUrl('/api/amadeus/nearby-dates'), {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(searchToApiPayload(search, { max: 5, rangeDays: search.tripType === 'roundtrip' ? 2 : 3 })),
@@ -305,7 +322,7 @@ export async function fetchAirports(query: string): Promise<Airport[]> {
   } catch {
     // Browser blocked or offline — try the local proxy next.
   }
-  const response = await fetch(`/api/airports?q=${encodeURIComponent(q)}`)
+  const response = await fetch(searchApiUrl(`/api/airports?q=${encodeURIComponent(q)}`))
   if (!response.ok) throw new Error(await readError(response))
   const body = (await response.json()) as { airports?: Airport[] }
   return body.airports ?? []

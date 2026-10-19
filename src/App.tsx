@@ -23,6 +23,8 @@ import { AboutPage } from './pages/AboutPage'
 import { BookingsPage } from './pages/BookingsPage'
 import { CheckoutPage } from './pages/CheckoutPage'
 import { ConfirmationPage } from './pages/ConfirmationPage'
+import { PaymentPage } from './pages/PaymentPage'
+import { PaymentReturnPage } from './pages/PaymentReturnPage'
 import { ContactPage } from './pages/ContactPage'
 import { HoldAndFlyPage } from './pages/HoldAndFlyPage'
 import { HomePage } from './pages/HomePage'
@@ -58,10 +60,12 @@ export default function App() {
           <Route path="sabre" element={<Navigate to="/admin/queue" replace />} />
         </Route>
       </Route>
+      <Route path="/payment-return" element={<PaymentReturnPage />} />
       <Route element={<AppLayout />}>
         <Route path="/" element={<HomePage />} />
         <Route path="/flights" element={<SearchResultsPage />} />
         <Route path="/checkout" element={<CheckoutPage />} />
+        <Route path="/payment" element={<PaymentPage />} />
         <Route path="/confirmation/:reference" element={<ConfirmationPage />} />
         <Route path="/bookings" element={<BookingsPage />} />
         <Route path="/login" element={<LoginPage />} />

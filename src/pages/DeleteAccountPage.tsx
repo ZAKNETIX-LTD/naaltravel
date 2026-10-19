@@ -49,8 +49,9 @@ export function DeleteAccountPage() {
     <div className="mx-auto max-w-xl px-4 py-12">
       <h1 className="text-3xl font-bold text-naall-navy sm:text-4xl">Delete your account</h1>
       <p className="mt-3 text-sm leading-7 text-slate-600">
-        Use this page to remove your {brand.shortName} app / website account. This meets Google Play’s account
-        deletion requirement and works without opening the mobile app.
+        Use this page to remove your {brand.shortName} app / website account. Signed-in users should delete
+        from the iOS app under Account → Delete account (Apple App Store Guideline 5.1.1). This page is the
+        public web option if you cannot open the app.
       </p>
 
       <div className="mt-6 space-y-3 rounded-2xl bg-white p-5 text-sm leading-7 text-slate-600 shadow-sm ring-1 ring-slate-200">
