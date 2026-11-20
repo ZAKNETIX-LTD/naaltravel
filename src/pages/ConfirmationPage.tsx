@@ -16,18 +16,32 @@ type DeskBookingWithItinerary = DeskBooking & {
 export function ConfirmationPage() {
   const { reference } = useParams()
   const location = useLocation()
-  const paidState = (location.state as { paid?: boolean; emailSent?: boolean; holdAndFly?: boolean } | null) || {}
+  const paidState =
+    (location.state as {
+      paid?: boolean
+      emailSent?: boolean
+      holdAndFly?: boolean
+      pnr?: string
+      paymentRef?: string
+      ticketNumbers?: string[]
+    } | null) || {}
   const local = useBookingStore((state) => state.bookings.find((item) => item.reference === reference))
+  // Always load desk row so airline PNR / Paystack ref are not lost when local cart exists.
   const remote = useQuery({
     queryKey: ['public', 'booking', reference],
     queryFn: () => api<{ booking: DeskBookingWithItinerary }>(`/api/bookings/lookup${qs({ reference })}`),
-    enabled: Boolean(reference) && !local,
+    enabled: Boolean(reference),
     retry: false,
   })
   const desk = remote.data?.booking
   const holdAndFly = paidState.holdAndFly ?? local?.holdAndFly ?? Boolean(desk?.holdAndFly)
+  const airlinePnr = String(desk?.pnr || paidState.pnr || local?.pnr || '').trim()
+  const paymentRef = desk?.paymentRef || paidState.paymentRef || ''
+  const ticketNumbers = desk?.ticketNumbers?.length
+    ? desk.ticketNumbers
+    : paidState.ticketNumbers || local?.ticketNumbers || []
 
-  if (remote.isLoading && !local) {
+  if (remote.isLoading && !local && !desk) {
     return (
       <div className="mx-auto max-w-xl px-4 py-20 text-center">
         <div className="mx-auto mb-4 size-10 animate-spin rounded-full border-2 border-naall-navy border-t-transparent" />
@@ -36,7 +50,7 @@ export function ConfirmationPage() {
     )
   }
 
-  if (!local && !desk) {
+  if (!local && !desk && !remote.isLoading) {
     return (
       <div className="mx-auto max-w-xl px-4 py-16 text-center">
         <p className="mb-4 text-slate-600">We could not find that booking.</p>
@@ -49,16 +63,16 @@ export function ConfirmationPage() {
 
   const currency = local?.currency || desk?.currency || brand.currency
   const fareTotal = local?.total ?? desk?.fareTotal ?? desk?.amount ?? 0
-  const amountPaid = local
-    ? holdAndFly
+  const amountPaid = desk
+    ? desk.amountPaid ?? fareTotal
+    : holdAndFly
       ? holdDeposit(fareTotal, brand.holdDepositPercent)
       : fareTotal
-    : desk?.amountPaid ?? fareTotal
-  const balanceDue = local
-    ? holdAndFly
+  const balanceDue = desk
+    ? desk.balanceDue ?? Math.max(0, fareTotal - amountPaid)
+    : holdAndFly
       ? Math.max(0, fareTotal - amountPaid)
       : 0
-    : desk?.balanceDue ?? Math.max(0, fareTotal - amountPaid)
 
   const legs: ItineraryLegSnapshot[] =
     (desk?.itinerary && desk.itinerary.length ? desk.itinerary : null) ||
@@ -113,13 +127,15 @@ export function ConfirmationPage() {
         email={local?.contactEmail || desk?.email}
         emailSent={paidState.emailSent}
         holdAndFly={holdAndFly}
+        pnr={airlinePnr}
+        ticketNumbers={ticketNumbers}
         airline={local?.outbound.airline.name || desk?.airline}
         cabin={local?.search.cabin || desk?.cabin}
         fareTotal={fareTotal}
         amountPaid={amountPaid}
         balanceDue={balanceDue}
         currency={currency}
-        paymentRef={desk?.paymentRef}
+        paymentRef={paymentRef}
         passengers={
           local?.passengers ||
           desk?.passengers ||

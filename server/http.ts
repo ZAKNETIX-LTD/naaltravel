@@ -1,8 +1,10 @@
 import type { IncomingMessage, ServerResponse } from 'node:http'
 import {
+  createFlightOrder,
   healthCheck,
   hotelOffers,
   hotelsByCity,
+  isAmadeusBookingEnabled,
   nearbyDateFares,
   normalizeSearchPayload,
   priceFlightOffers,
@@ -134,8 +136,29 @@ export function createHandler(getEnv: () => EnvMap, { assumeApiRoot = false }: {
 
     try {
       if (isBookingPath(pathname)) {
+        if (!isAmadeusBookingEnabled(getEnv())) {
+          send(res, 403, {
+            error:
+              'Booking APIs are disabled. Set AMADEUS_BOOKING_ENABLED=true to create airline PNRs.',
+          })
+          return
+        }
+        if (req.method === 'POST' && (pathname === '/api/amadeus/book' || pathname === '/v1/booking/flight-orders')) {
+          if (!config) {
+            send(res, 503, { error: 'Amadeus credentials are not configured on the server.' })
+            return
+          }
+          const body = await readJson(nodeReq)
+          const orderData =
+            body.data && typeof body.data === 'object' && (body.data as { type?: string }).type === 'flight-order'
+              ? (body.data as Record<string, unknown>)
+              : body
+          const result = await createFlightOrder(config, orderData)
+          send(res, result.ok ? 200 : result.status >= 400 ? result.status : 502, result.json)
+          return
+        }
         send(res, 403, {
-          error: 'Booking APIs are disabled. This account can search and price only — no PNR, issuance, or hotel orders.',
+          error: 'This booking path is not enabled. Use POST /api/amadeus/book.',
         })
         return
       }

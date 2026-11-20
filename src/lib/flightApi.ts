@@ -1,3 +1,4 @@
+import { API_URL } from './api'
 import { transformAmadeusResponse } from './amadeusTransform'
 import { cabinLabel } from './format'
 import { mapTravelpayoutsPlaces, travelpayoutsPlacesUrl } from './places'
@@ -40,21 +41,10 @@ export type NearbyDatesResult = {
   skipped?: boolean
 }
 
-/**
- * Amadeus/airport search runs on Vercel serverless (`/api/...`).
- * Apache hosts like naalltravels.com have no those functions — call Vercel instead.
- */
+/** Flight search hits the desk backend only — Amadeus keys never ship in the frontend. */
 function searchApiUrl(path: string) {
-  const configured = String(import.meta.env.VITE_SEARCH_API_URL || '').replace(/\/$/, '')
-  if (configured) return `${configured}${path}`
-
-  if (typeof window !== 'undefined') {
-    const host = window.location.hostname
-    if (host === 'naalltravels.com' || host === 'www.naalltravels.com') {
-      return `https://naaltravel.vercel.app${path}`
-    }
-  }
-  return path
+  const configured = String(import.meta.env.VITE_SEARCH_API_URL || API_URL || '').replace(/\/$/, '')
+  return `${configured}${path}`
 }
 
 async function readError(response: Response) {

@@ -84,8 +84,14 @@ export function PaymentPage() {
     setError('')
     try {
       const result = await api<{
-        booking: { reference: string }
+        booking: {
+          reference: string
+          pnr?: string
+          paymentRef?: string
+          ticketNumbers?: string[]
+        }
         emailSent?: boolean
+        airlineBooked?: boolean
         msg?: string
       }>('/api/bookings/complete', {
         method: 'POST',
@@ -114,11 +120,13 @@ export function PaymentPage() {
           notes: checkout.holdAndFly ? `${brand.holdAndFly} deposit paid via Paystack` : 'Paid via Paystack',
           holdAndFly: checkout.holdAndFly,
           fareTotal: checkout.fareTotal,
+          pricedOffer: useBookingStore.getState().pricedOffer || checkout.outbound?.raw || null,
         }),
       })
 
+      const bookedRef = result.booking.reference || checkout.reference
       addBooking({
-        reference: result.booking.reference || checkout.reference,
+        reference: bookedRef,
         createdAt: new Date().toISOString(),
         search: checkout.search,
         outbound: checkout.outbound,
@@ -131,17 +139,27 @@ export function PaymentPage() {
         total: checkout.fareTotal,
         currency: checkout.currency,
         pricedOffer: useBookingStore.getState().pricedOffer,
+        pnr: result.booking.pnr || '',
+        paymentRef: result.booking.paymentRef || paymentReference,
+        ticketNumbers: result.booking.ticketNumbers || [],
       })
 
-      navigate(`/confirmation/${result.booking.reference || checkout.reference}`, {
+      navigate(`/confirmation/${bookedRef}`, {
         replace: true,
-        state: { paid: true, emailSent: Boolean(result.emailSent), holdAndFly: checkout.holdAndFly },
+        state: {
+          paid: true,
+          emailSent: Boolean(result.emailSent),
+          holdAndFly: checkout.holdAndFly,
+          pnr: result.booking.pnr || '',
+          paymentRef: result.booking.paymentRef || paymentReference,
+          ticketNumbers: result.booking.ticketNumbers || [],
+        },
       })
     } catch (err) {
       setError(
         err instanceof Error
           ? err.message
-          : 'Payment verified but booking could not be saved. Contact the desk with your Paystack reference.',
+          : 'Payment was received but seats could not be confirmed. If you were not refunded automatically, contact the desk with your Paystack reference.',
       )
       setConfirming(false)
       setProcessing(false)
@@ -202,8 +220,8 @@ export function PaymentPage() {
             <p className="text-[11px] font-bold tracking-[0.22em] text-naall-gold uppercase">Step 2 · Pay</p>
             <h1 className="font-display mt-2 text-3xl tracking-tight text-naall-navy sm:text-4xl">Secure payment</h1>
             <p className="mt-2 max-w-xl text-sm leading-relaxed text-slate-600">
-              Pay with Paystack. {brand.shortName} creates a <strong>desk reservation</strong> — not an airline ticket
-              until the desk tickets it.
+              Pay with Paystack. We only confirm your booking after the airline accepts the seats. If seats cannot be
+              confirmed, your payment is refunded automatically.
             </p>
           </div>
 
@@ -212,7 +230,7 @@ export function PaymentPage() {
               <div className="mx-auto mb-5 size-12 animate-spin rounded-full border-[3px] border-naall-navy/20 border-t-naall-gold" />
               <p className="font-display text-xl text-naall-navy">Payment received</p>
               <p className="mt-2 text-sm text-slate-600">
-                Confirming your desk reservation and preparing your boarding-pass email…
+                Confirming seats with the airline… If this fare is gone, we refund you and no booking is created.
               </p>
             </div>
           ) : (
@@ -262,8 +280,8 @@ export function PaymentPage() {
                     <Link to="/terms" className="font-semibold text-naall-navy underline underline-offset-2">
                       terms
                     </Link>{' '}
-                    and understand this is a desk reservation (not an airline ticket until {brand.shortName} tickets
-                    it).
+                    and understand seats are only confirmed if the airline accepts this fare. Unconfirmed attempts are
+                    refunded.
                   </span>
                 </label>
 

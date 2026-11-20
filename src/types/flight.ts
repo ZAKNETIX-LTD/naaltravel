@@ -126,4 +126,8 @@ export type BookingRecord = {
   total: number
   currency?: string
   pricedOffer?: unknown
+  /** Airline PNR when Amadeus create-order succeeded */
+  pnr?: string
+  paymentRef?: string
+  ticketNumbers?: string[]
 }

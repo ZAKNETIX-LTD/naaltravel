@@ -1,10 +1,10 @@
 import tailwindcss from '@tailwindcss/vite'
 import react from '@vitejs/plugin-react'
 import { defineConfig } from 'vite'
-import { amadeusApiPlugin } from './server/plugin.ts'
 
+// Amadeus search is served by naal-backend (VITE_API_URL) — no keys in this app.
 export default defineConfig({
-  plugins: [react(), tailwindcss(), amadeusApiPlugin()],
+  plugins: [react(), tailwindcss()],
   server: {
     host: true,
     port: 5173,

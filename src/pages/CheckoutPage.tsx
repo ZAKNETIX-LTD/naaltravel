@@ -77,31 +77,38 @@ function rawOffersForPricing(flights: FlightOffer[]) {
 
 function Timeline({ segments }: { segments: FlightSegment[] }) {
   return (
-    <ol className="space-y-4">
+    <ol className="space-y-2">
       {segments.map((segment, index) => (
-        <li key={`${segment.flightNumber}-${index}`} className="flex gap-3">
-          <div className="flex w-4 flex-col items-center">
-            <span className="mt-1 size-2.5 rounded-full bg-naall-navy" />
+        <li key={`${segment.flightNumber}-${index}`} className="flex gap-2">
+          <div className="flex w-3 flex-col items-center">
+            <span className="mt-1 size-2 rounded-full bg-naall-navy" />
             {index < segments.length - 1 ? <span className="w-px flex-1 bg-slate-200" /> : null}
           </div>
-          <div className="min-w-0 flex-1 pb-2">
+          <div className="min-w-0 flex-1">
             <p className="text-sm font-semibold text-naall-ink">
               {formatTime(segment.departAt)} {segment.from.code}
-              <span className="mx-2 text-slate-400">→</span>
+              <span className="mx-1.5 text-slate-400">→</span>
               {formatTime(segment.arriveAt)} {segment.to.code}
             </p>
             <p className="text-xs text-slate-500">
               {segment.airlineName || segment.airlineCode} · {segment.flightNumber}
               {segment.aircraft ? ` · ${segment.aircraft}` : ''} · {formatDuration(segment.durationMinutes)}
             </p>
-            <p className="text-xs text-slate-500">
-              {segment.from.city} → {segment.to.city}
-            </p>
           </div>
         </li>
       ))}
     </ol>
   )
+}
+
+function legSummary(offer: FlightOffer) {
+  const first = offer.segments[0]
+  const last = offer.segments[offer.segments.length - 1]
+  if (!first || !last) return offer.airline.name
+  const mins =
+    offer.durationMinutes ||
+    offer.segments.reduce((sum, segment) => sum + (segment.durationMinutes || 0), 0)
+  return `${offer.airline.name} · ${first.from.code} ${formatTime(first.departAt)} → ${last.to.code} ${formatTime(last.arriveAt)}${mins ? ` · ${formatDuration(mins)}` : ''}`
 }
 
 export function CheckoutPage() {
@@ -120,6 +127,7 @@ export function CheckoutPage() {
   const [priceError, setPriceError] = useState('')
   const [saving, setSaving] = useState(false)
   const [saveError, setSaveError] = useState('')
+  const [itinOpen, setItinOpen] = useState(false)
   const [remaining, setRemaining] = useState(() => getOfferRemainingMs(readOfferLock()))
   const leadSent = useRef(false)
 
@@ -334,205 +342,296 @@ export function CheckoutPage() {
     })
   }
 
-  const inputClass = 'mt-1 w-full min-h-11 rounded-xl border border-slate-200 px-3 py-3 text-naall-ink'
+  const inputClass =
+    'mt-0.5 w-full min-h-10 rounded-lg border border-slate-200 px-2.5 py-2 text-sm text-naall-ink'
+  const fieldClass = 'block text-xs font-medium text-slate-600'
+  const continueDisabled = pricing || saving || Boolean(priceError)
+  const continueLabel = pricing ? 'Revalidating fare…' : saving ? 'Preparing…' : 'Continue to payment'
 
-  return (
-    <div className="mx-auto grid max-w-6xl gap-8 px-4 py-8 lg:grid-cols-[1fr_320px]">
-      <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-6">
-        <div>
-          <p className="text-xs font-semibold uppercase tracking-[0.16em] text-naall-gold">Fare held {formatOfferCountdown(remaining)}</p>
-          <h1 className="text-2xl font-bold text-naall-navy">Review & passengers</h1>
-          <p className="mt-1 text-sm text-slate-600">
-            {passengerSummary(search.passengers)} · {cabinLabel(search.cabin)} · {formatDate(search.departDate)}
-          </p>
-        </div>
+  const itineraryLegs: Array<{ key: string; label: string; offer: FlightOffer }> = [
+    { key: bookedOutbound.id, label: 'Outbound', offer: bookedOutbound },
+    ...(bookedInbound ? [{ key: bookedInbound.id, label: 'Return', offer: bookedInbound }] : []),
+    ...(isMulti
+      ? selectedLegs.slice(1).map((leg, index) => ({
+          key: leg.id,
+          label: `Leg ${index + 2}`,
+          offer: leg,
+        }))
+      : []),
+  ]
 
-        <section className="rounded-2xl border border-slate-200 bg-white p-5">
-          <h2 className="mb-4 font-bold text-naall-ink">Itinerary</h2>
-          <p className="mb-3 text-sm font-semibold text-naall-navy">Outbound · {bookedOutbound.airline.name}</p>
-          <Timeline segments={bookedOutbound.segments} />
-          {bookedInbound ? (
-            <div className="mt-5 border-t border-slate-100 pt-5">
-              <p className="mb-3 text-sm font-semibold text-naall-navy">Return · {bookedInbound.airline.name}</p>
-              <Timeline segments={bookedInbound.segments} />
-            </div>
-          ) : null}
-          {isMulti
-            ? selectedLegs.slice(1).map((leg, index) => (
-                <div key={leg.id} className="mt-5 border-t border-slate-100 pt-5">
-                  <p className="mb-3 text-sm font-semibold text-naall-navy">
-                    Leg {index + 2} · {leg.airline.name}
-                  </p>
-                  <Timeline segments={leg.segments} />
-                </div>
-              ))
-            : null}
-          {fareRules ? (
-            <div className="mt-5 grid gap-2 rounded-xl bg-slate-50 p-3 text-xs text-slate-600 sm:grid-cols-2">
-              <p>{fareRules.baggage?.handBaggage ? `Cabin: ${fareRules.baggage.handBaggage}` : 'Cabin bags: airline conditions'}</p>
-              <p>{fareRules.baggage?.checkedBaggage ? `Checked: ${fareRules.baggage.checkedBaggage}` : 'Checked bags: see fare rules'}</p>
-              <p>{fareRules.cancellationPolicy || (fareRules.refundable ? 'Refundable' : 'Non-refundable')}</p>
-              <p>{fareRules.changePolicy || (fareRules.changeable ? 'Changes permitted' : 'Changes subject to airline rules')}</p>
-            </div>
-          ) : null}
-        </section>
-
-        <section className="rounded-2xl border border-slate-200 bg-white p-5">
-          <h2 className="mb-4 font-bold text-naall-ink">Contact</h2>
-          <div className="grid gap-4 sm:grid-cols-2">
-            <label className="block text-sm font-medium text-slate-600">
-              Email
-              <input
-                type="email"
-                className={inputClass}
-                {...form.register('contactEmail')}
-                onBlur={(event) => void captureLead(event.target.value)}
-              />
-              {form.formState.errors.contactEmail ? (
-                <span className="text-xs text-red-600">{form.formState.errors.contactEmail.message}</span>
-              ) : null}
+  function passengerFields(index: number) {
+    return (
+      <div className="grid gap-2 sm:grid-cols-3">
+        <label className={fieldClass}>
+          First name
+          <input className={inputClass} {...form.register(`passengers.${index}.firstName`)} />
+        </label>
+        <label className={fieldClass}>
+          Last name
+          <input className={inputClass} {...form.register(`passengers.${index}.lastName`)} />
+        </label>
+        <label className={fieldClass}>
+          Gender
+          <select className={inputClass} {...form.register(`passengers.${index}.gender`)}>
+            <option value="female">Female</option>
+            <option value="male">Male</option>
+            <option value="other">Other</option>
+          </select>
+        </label>
+        <label className={fieldClass}>
+          Date of birth
+          <input type="date" className={inputClass} {...form.register(`passengers.${index}.dateOfBirth`)} />
+        </label>
+        <label className={fieldClass}>
+          Nationality
+          <input className={inputClass} defaultValue="NG" {...form.register(`passengers.${index}.nationality`)} />
+        </label>
+        {needsPassport ? (
+          <>
+            <label className={fieldClass}>
+              Passport number
+              <input className={inputClass} {...form.register(`passengers.${index}.passportNumber`)} />
             </label>
-            <label className="block text-sm font-medium text-slate-600">
-              Phone
-              <input type="tel" className={inputClass} {...form.register('contactPhone')} />
-              {form.formState.errors.contactPhone ? (
-                <span className="text-xs text-red-600">{form.formState.errors.contactPhone.message}</span>
-              ) : null}
+            <label className={fieldClass}>
+              Passport expiry
+              <input type="date" className={inputClass} {...form.register(`passengers.${index}.passportExpiry`)} />
             </label>
-          </div>
-        </section>
+          </>
+        ) : (
+          <>
+            <label className={fieldClass}>
+              ID type
+              <select className={inputClass} {...form.register(`passengers.${index}.idDocumentType`)}>
+                {LOCAL_ID_TYPES.map((item) => (
+                  <option key={item.value} value={item.value}>
+                    {item.label}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <label className={`${fieldClass} sm:col-span-2`}>
+              ID number
+              <input className={inputClass} {...form.register(`passengers.${index}.idDocumentNumber`)} />
+            </label>
+          </>
+        )}
+      </div>
+    )
+  }
 
-        {fields.map((field, index) => (
-          <section key={field.id} className="rounded-2xl border border-slate-200 bg-white p-5">
-            <h2 className="mb-1 font-bold text-naall-ink">
-              {typeLabel[field.type]} {index + 1}
-            </h2>
-            <p className="mb-4 text-xs text-slate-500">
-              {needsPassport
-                ? 'Enter the name exactly as it appears on the passport.'
-                : 'Domestic Nigeria flight — NIN or another local ID instead of a passport.'}
-            </p>
-            <input type="hidden" {...form.register(`passengers.${index}.type`)} />
-            <div className="grid gap-4 sm:grid-cols-2">
-              <label className="block text-sm font-medium text-slate-600">
-                First name
-                <input className={inputClass} {...form.register(`passengers.${index}.firstName`)} />
-              </label>
-              <label className="block text-sm font-medium text-slate-600">
-                Last name
-                <input className={inputClass} {...form.register(`passengers.${index}.lastName`)} />
-              </label>
-              <label className="block text-sm font-medium text-slate-600">
-                Gender
-                <select className={inputClass} {...form.register(`passengers.${index}.gender`)}>
-                  <option value="female">Female</option>
-                  <option value="male">Male</option>
-                  <option value="other">Other</option>
-                </select>
-              </label>
-              <label className="block text-sm font-medium text-slate-600">
-                Date of birth
-                <input type="date" className={inputClass} {...form.register(`passengers.${index}.dateOfBirth`)} />
-              </label>
-              <label className="block text-sm font-medium text-slate-600">
-                Nationality
-                <input className={inputClass} defaultValue="NG" {...form.register(`passengers.${index}.nationality`)} />
-              </label>
-              {needsPassport ? (
-                <>
-                  <label className="block text-sm font-medium text-slate-600">
-                    Passport number
-                    <input className={inputClass} {...form.register(`passengers.${index}.passportNumber`)} />
-                  </label>
-                  <label className="block text-sm font-medium text-slate-600">
-                    Passport expiry
-                    <input type="date" className={inputClass} {...form.register(`passengers.${index}.passportExpiry`)} />
-                  </label>
-                </>
-              ) : (
-                <>
-                  <label className="block text-sm font-medium text-slate-600">
-                    ID type
-                    <select className={inputClass} {...form.register(`passengers.${index}.idDocumentType`)}>
-                      {LOCAL_ID_TYPES.map((item) => (
-                        <option key={item.value} value={item.value}>
-                          {item.label}
-                        </option>
-                      ))}
-                    </select>
-                  </label>
-                  <label className="block text-sm font-medium text-slate-600">
-                    ID number
-                    <input className={inputClass} {...form.register(`passengers.${index}.idDocumentNumber`)} />
-                  </label>
-                </>
-              )}
-            </div>
-          </section>
-        ))}
+  const agreed = form.watch('agreed')
 
+  function renderHoldAndTerms() {
+    return (
+      <div className="space-y-2.5">
         {canHold ? (
-          <label className="flex items-start gap-3 rounded-2xl border border-naall-gold/40 bg-amber-50 p-4 text-sm">
+          <label className="flex items-start gap-2 rounded-lg border border-naall-gold/40 bg-amber-50 px-2.5 py-2 text-xs leading-snug text-slate-700">
             <input
               type="checkbox"
-              className="mt-1 accent-naall-navy"
+              className="mt-0.5 accent-naall-navy"
               checked={holdAndFly}
               onChange={(event) => setHoldAndFly(event.target.checked)}
             />
             <span>
               <span className="font-bold text-naall-navy">{brand.holdAndFly}</span>
-              {' — '}pay {formatMoney(deposit, fareCurrency)} now ({brand.holdDepositPercent}%) and the rest at
-              least {brand.holdBalanceDays} days before departure.
+              {' — '}
+              {formatMoney(deposit, fareCurrency)} now ({brand.holdDepositPercent}%), balance ≥
+              {brand.holdBalanceDays} days before departure.
             </span>
           </label>
         ) : (
-          <p className="rounded-2xl bg-slate-50 px-4 py-3 text-sm text-slate-600">
-            {brand.holdAndFly} is only available when every selected fare is refundable.
+          <p className="rounded-lg bg-slate-50 px-2.5 py-2 text-xs text-slate-600">
+            {brand.holdAndFly} needs refundable fares.
           </p>
         )}
-
-        <label className="flex items-start gap-3 text-sm text-slate-600">
-          <input type="checkbox" className="mt-1 accent-naall-navy" {...form.register('agreed')} />
-          I accept the NAALL booking terms. Names and travel documents must match the ticket.
+        <label className="flex items-start gap-2 text-xs leading-snug text-slate-600">
+          <input
+            type="checkbox"
+            className="mt-0.5 accent-naall-navy"
+            checked={Boolean(agreed)}
+            onChange={(event) =>
+              form.setValue('agreed', event.target.checked, { shouldValidate: true, shouldDirty: true })
+            }
+          />
+          I accept NAALL terms. Names and documents must match the ticket.
         </label>
-        {form.formState.errors.agreed ? <p className="text-xs text-red-600">{form.formState.errors.agreed.message}</p> : null}
+        {form.formState.errors.agreed ? (
+          <p className="text-xs text-red-600">{form.formState.errors.agreed.message}</p>
+        ) : null}
+        {saveError ? <p className="text-xs text-red-600">{saveError}</p> : null}
+      </div>
+    )
+  }
 
-        <button
-          type="submit"
-          disabled={pricing || saving || Boolean(priceError)}
-          className="w-full rounded-xl bg-naall-gold px-6 py-3 text-sm font-bold text-naall-deep hover:bg-naall-gold-light disabled:cursor-not-allowed disabled:opacity-60 sm:w-auto"
-        >
-          {pricing ? 'Revalidating fare…' : saving ? 'Preparing…' : 'Continue to payment'}
-        </button>
-        {saveError ? <p className="text-sm text-red-600">{saveError}</p> : null}
+  return (
+    <div className="mx-auto grid max-w-6xl gap-5 px-4 py-5 pb-28 lg:grid-cols-[1fr_300px] lg:pb-5">
+      <form id="checkout-form" onSubmit={form.handleSubmit(onSubmit)} className="space-y-3">
+        <div>
+          <p className="text-[11px] font-semibold uppercase tracking-[0.16em] text-naall-gold">
+            Fare held {formatOfferCountdown(remaining)}
+          </p>
+          <h1 className="text-xl font-bold text-naall-navy sm:text-2xl">Review & passengers</h1>
+          <p className="text-sm text-slate-600">
+            {passengerSummary(search.passengers)} · {cabinLabel(search.cabin)} · {formatDate(search.departDate)}
+          </p>
+        </div>
+
+        <section className="rounded-xl border border-slate-200 bg-white p-3 sm:p-4">
+          <div className="flex items-start justify-between gap-3">
+            <div className="min-w-0">
+              <h2 className="text-sm font-bold text-naall-ink">Itinerary</h2>
+              <ul className="mt-1 space-y-0.5">
+                {itineraryLegs.map((leg) => (
+                  <li key={leg.key} className="truncate text-xs text-slate-600">
+                    <span className="font-semibold text-naall-navy">{leg.label}</span> · {legSummary(leg.offer)}
+                  </li>
+                ))}
+              </ul>
+            </div>
+            <button
+              type="button"
+              onClick={() => setItinOpen((open) => !open)}
+              className="shrink-0 text-xs font-semibold text-naall-navy underline-offset-2 hover:underline"
+            >
+              {itinOpen ? 'Hide details' : 'Show details'}
+            </button>
+          </div>
+          {itinOpen ? (
+            <div className="mt-3 space-y-3 border-t border-slate-100 pt-3">
+              {itineraryLegs.map((leg) => (
+                <div key={`${leg.key}-detail`}>
+                  <p className="mb-1.5 text-xs font-semibold text-naall-navy">
+                    {leg.label} · {leg.offer.airline.name}
+                  </p>
+                  <Timeline segments={leg.offer.segments} />
+                </div>
+              ))}
+              {fareRules ? (
+                <div className="grid gap-1 rounded-lg bg-slate-50 p-2 text-[11px] text-slate-600 sm:grid-cols-2">
+                  <p>
+                    {fareRules.baggage?.handBaggage
+                      ? `Cabin: ${fareRules.baggage.handBaggage}`
+                      : 'Cabin bags: airline conditions'}
+                  </p>
+                  <p>
+                    {fareRules.baggage?.checkedBaggage
+                      ? `Checked: ${fareRules.baggage.checkedBaggage}`
+                      : 'Checked bags: see fare rules'}
+                  </p>
+                  <p>
+                    {fareRules.cancellationPolicy || (fareRules.refundable ? 'Refundable' : 'Non-refundable')}
+                  </p>
+                  <p>
+                    {fareRules.changePolicy ||
+                      (fareRules.changeable ? 'Changes permitted' : 'Changes subject to airline rules')}
+                  </p>
+                </div>
+              ) : null}
+            </div>
+          ) : null}
+        </section>
+
+        {fields.map((field, index) => (
+          <section key={field.id} className="rounded-xl border border-slate-200 bg-white p-3 sm:p-4">
+            <h2 className="text-sm font-bold text-naall-ink">
+              {index === 0
+                ? `Contact & ${typeLabel[field.type]} ${index + 1}`
+                : `${typeLabel[field.type]} ${index + 1}`}
+            </h2>
+            <p className="mb-2 text-[11px] text-slate-500">
+              {needsPassport
+                ? 'Name exactly as on the passport.'
+                : 'Domestic Nigeria — NIN or local ID instead of passport.'}
+            </p>
+            {index === 0 ? (
+              <div className="mb-2 grid gap-2 sm:grid-cols-2">
+                <label className={fieldClass}>
+                  Email
+                  <input
+                    type="email"
+                    className={inputClass}
+                    {...form.register('contactEmail')}
+                    onBlur={(event) => void captureLead(event.target.value)}
+                  />
+                  {form.formState.errors.contactEmail ? (
+                    <span className="text-[11px] text-red-600">{form.formState.errors.contactEmail.message}</span>
+                  ) : null}
+                </label>
+                <label className={fieldClass}>
+                  Phone
+                  <input type="tel" className={inputClass} {...form.register('contactPhone')} />
+                  {form.formState.errors.contactPhone ? (
+                    <span className="text-[11px] text-red-600">{form.formState.errors.contactPhone.message}</span>
+                  ) : null}
+                </label>
+              </div>
+            ) : null}
+            <input type="hidden" {...form.register(`passengers.${index}.type`)} />
+            {passengerFields(index)}
+          </section>
+        ))}
+
+        <div className="lg:hidden">{renderHoldAndTerms()}</div>
       </form>
 
-      <aside className="h-fit rounded-2xl border border-slate-200 bg-white p-5 lg:sticky lg:top-24">
-        <h2 className="mb-3 font-bold text-naall-navy">
+      <aside className="hidden h-fit rounded-xl border border-slate-200 bg-white p-4 lg:sticky lg:top-20 lg:block">
+        <h2 className="mb-2 text-sm font-bold text-naall-navy">
           {holdAndFly && canHold ? brand.holdAndFly : 'Trip total'}
         </h2>
-        <p className="text-sm text-slate-600">
+        <p className="text-xs text-slate-600">
           {origin.city} → {destination.city}
         </p>
-        <p className="mt-2 text-sm text-slate-600">{selectedOutbound.airline.name} outbound</p>
-        {selectedInbound ? <p className="text-sm text-slate-600">{selectedInbound.airline.name} return</p> : null}
+        <p className="mt-1 text-xs text-slate-600">{selectedOutbound.airline.name}</p>
+        {selectedInbound ? <p className="text-xs text-slate-600">{selectedInbound.airline.name} return</p> : null}
         {bookedOutbound.baseFare ? (
-          <p className="mt-3 text-xs text-slate-500">Base {formatMoney(bookedOutbound.baseFare, fareCurrency)}</p>
+          <p className="mt-2 text-[11px] text-slate-500">Base {formatMoney(bookedOutbound.baseFare, fareCurrency)}</p>
         ) : null}
         {bookedOutbound.taxes ? (
-          <p className="text-xs text-slate-500">Taxes {formatMoney(bookedOutbound.taxes, fareCurrency)}</p>
+          <p className="text-[11px] text-slate-500">Taxes {formatMoney(bookedOutbound.taxes, fareCurrency)}</p>
         ) : null}
-        <p className="mt-4 text-2xl font-bold text-naall-navy">{formatMoney(total, fareCurrency)}</p>
+        <p className="mt-3 text-2xl font-bold text-naall-navy">{formatMoney(total, fareCurrency)}</p>
         {holdAndFly && canHold ? (
-          <p className="mt-1 text-sm font-semibold text-naall-navy">Due now {formatMoney(deposit, fareCurrency)}</p>
+          <p className="mt-0.5 text-sm font-semibold text-naall-navy">Due now {formatMoney(deposit, fareCurrency)}</p>
         ) : null}
-        {pricing ? <p className="mt-2 text-xs text-slate-500">Revalidating the live Amadeus fare…</p> : null}
-        {priceNote ? <p className="mt-2 text-xs font-medium text-amber-800">{priceNote}</p> : null}
-        {priceError ? <p className="mt-2 text-xs text-red-600">{priceError}</p> : null}
-        <p className="mt-2 text-xs text-slate-500">
-          Live Amadeus fare. Next you pay with Paystack. {brand.shortName} creates a desk reservation only — airline tickets are issued later by the desk.
+        {pricing ? <p className="mt-1 text-[11px] text-slate-500">Revalidating fare…</p> : null}
+        {priceNote ? <p className="mt-1 text-[11px] font-medium text-amber-800">{priceNote}</p> : null}
+        {priceError ? <p className="mt-1 text-[11px] text-red-600">{priceError}</p> : null}
+        <p className="mt-2 text-[11px] leading-snug text-slate-500">
+          Pay with Paystack. Desk reservation only — tickets issued later by {brand.shortName}.
         </p>
+        <div className="mt-3 border-t border-slate-100 pt-3">{renderHoldAndTerms()}</div>
+        <button
+          type="submit"
+          form="checkout-form"
+          disabled={continueDisabled}
+          className="mt-3 w-full rounded-xl bg-naall-gold px-4 py-2.5 text-sm font-bold text-naall-deep hover:bg-naall-gold-light disabled:cursor-not-allowed disabled:opacity-60"
+        >
+          {continueLabel}
+        </button>
       </aside>
+
+      <div className="fixed inset-x-0 bottom-0 z-40 border-t border-slate-200 bg-white/95 px-4 py-3 backdrop-blur lg:hidden">
+        <div className="mx-auto flex max-w-6xl items-center gap-3">
+          <div className="min-w-0 flex-1">
+            <p className="truncate text-xs text-slate-500">
+              {originCode} → {destinationCode}
+            </p>
+            <p className="text-lg font-bold text-naall-navy">{formatMoney(total, fareCurrency)}</p>
+            {holdAndFly && canHold ? (
+              <p className="text-[11px] font-semibold text-naall-navy">Due now {formatMoney(deposit, fareCurrency)}</p>
+            ) : null}
+          </div>
+          <button
+            type="submit"
+            form="checkout-form"
+            disabled={continueDisabled}
+            className="shrink-0 rounded-xl bg-naall-gold px-4 py-2.5 text-sm font-bold text-naall-deep disabled:opacity-60"
+          >
+            {continueLabel}
+          </button>
+        </div>
+      </div>
     </div>
   )
 }

@@ -79,7 +79,7 @@ const cabinFromAmadeus: Record<string, Cabin> = {
   FIRST: 'first',
 }
 
-let cachedToken: { value: string; expiresAt: number; clientId: string } | null = null
+let cachedToken: { value: string; expiresAt: number; clientId: string; officeId: string } | null = null
 
 export function hostBase(config: AmadeusEnv) {
   if (config.baseUrl) return config.baseUrl.replace(/\/$/, '')
@@ -206,17 +206,31 @@ export function readAmadeusEnv(env: Record<string, string | undefined>): Amadeus
 }
 
 export async function getToken(config: AmadeusEnv) {
-  if (cachedToken && cachedToken.clientId === config.clientId && cachedToken.expiresAt > Date.now() + 60_000) {
+  const officeKey = config.officeId || ''
+  if (
+    cachedToken &&
+    cachedToken.clientId === config.clientId &&
+    cachedToken.officeId === officeKey &&
+    cachedToken.expiresAt > Date.now() + 60_000
+  ) {
     return cachedToken.value
   }
-  const body = new URLSearchParams({
+  // Enterprise Travel API: bind the token to the ticketing office (same as Amadeus PDT proof).
+  const params: Record<string, string> = {
     grant_type: 'client_credentials',
     client_id: config.clientId,
     client_secret: config.clientSecret,
-  })
+  }
+  if (config.officeId) params.guest_office_id = config.officeId
+  const body = new URLSearchParams(params)
+  const tokenHeaders: Record<string, string> = {
+    'Content-Type': 'application/x-www-form-urlencoded',
+    Accept: 'application/json',
+  }
+  if (config.officeId) tokenHeaders['Ama-Office-Id'] = config.officeId
   const response = await fetch(`${hostBase(config)}/v1/security/oauth2/token`, {
     method: 'POST',
-    headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+    headers: tokenHeaders,
     body,
   }).catch((error: unknown) => {
     const cause = error instanceof Error ? error.message : 'network error'
@@ -237,23 +251,45 @@ export async function getToken(config: AmadeusEnv) {
     value: json.access_token,
     expiresAt: Date.now() + (json.expires_in ?? 1799) * 1000,
     clientId: config.clientId,
+    officeId: officeKey,
   }
   return cachedToken.value
 }
 
 async function amadeusFetch(config: AmadeusEnv, path: string, init: RequestInit = {}) {
   const token = await getToken(config)
+  const headers: Record<string, string> = {
+    Authorization: `Bearer ${token}`,
+    Accept: 'application/json',
+    ...(init.body ? { 'Content-Type': 'application/json' } : {}),
+    ...(init.headers as Record<string, string> | undefined),
+  }
+  // Required for Travel API / PDT so search+price+book run on KADN825NT (not a generic office).
+  if (config.officeId) headers['Ama-Office-Id'] = config.officeId
   const response = await fetch(`${hostBase(config)}${path}`, {
     ...init,
-    headers: {
-      Authorization: `Bearer ${token}`,
-      Accept: 'application/json',
-      ...(init.body ? { 'Content-Type': 'application/json' } : {}),
-      ...init.headers,
-    },
+    headers,
   })
   const json = (await response.json().catch(() => ({}))) as Record<string, unknown>
   return { ok: response.ok, status: response.status, json }
+}
+
+/** Drop UI-only fields before Flight Create Orders (keep Amadeus offer shape). */
+export function sanitizeOfferForBooking(offer: Record<string, unknown>) {
+  try {
+    const copy = JSON.parse(JSON.stringify(offer)) as Record<string, unknown>
+    delete copy.hamsylSource
+    delete copy.uiId
+    delete copy.raw
+    if (copy.price && typeof copy.price === 'object') {
+      const price = copy.price as Record<string, unknown>
+      delete price.markupPercent
+      delete price.markupAmount
+    }
+    return copy
+  } catch {
+    return offer
+  }
 }
 
 export function amadeusError(json: Record<string, unknown>, fallback: string) {
@@ -540,6 +576,116 @@ export async function seatmapsForOffers(config: AmadeusEnv, flightOffers: unknow
   return result.json
 }
 
+/** Env gate — when false, booking endpoints stay blocked and checkout stays desk-only. */
+export function isAmadeusBookingEnabled(env: Record<string, string | undefined> = process.env) {
+  return String(env.AMADEUS_BOOKING_ENABLED || '').toLowerCase() === 'true'
+}
+
+export function isAmadeusAutoIssueEnabled(env: Record<string, string | undefined> = process.env) {
+  const raw = env.AMADEUS_AUTO_ISSUE
+  if (raw == null || raw === '') return true
+  return String(raw).toLowerCase() !== 'false'
+}
+
+/**
+ * POST /v1/booking/flight-orders
+ * `orderData` should already include flightOffers + travelers (+ optional contacts/remarks).
+ */
+export async function createFlightOrder(config: AmadeusEnv, orderData: Record<string, unknown>) {
+  const flightOffers = orderData.flightOffers as unknown[] | undefined
+  const travelers = orderData.travelers as unknown[] | undefined
+  if (!flightOffers?.length) throw new Error('flightOffers are required to create a booking')
+  if (!travelers?.length) throw new Error('travelers are required to create a booking')
+
+  const cleanedOffers = flightOffers.map((item) =>
+    item && typeof item === 'object' ? sanitizeOfferForBooking(item as Record<string, unknown>) : item,
+  )
+
+  const result = await amadeusFetch(config, '/v1/booking/flight-orders', {
+    method: 'POST',
+    body: JSON.stringify({
+      data: {
+        type: 'flight-order',
+        ...orderData,
+        flightOffers: cleanedOffers,
+      },
+    }),
+  })
+  return { ok: result.ok, status: result.status, json: result.json }
+}
+
+export async function getFlightOrder(config: AmadeusEnv, orderId: string) {
+  const id = String(orderId || '').trim()
+  if (!id) throw new Error('orderId is required')
+  const result = await amadeusFetch(config, `/v1/booking/flight-orders/${encodeURIComponent(id)}`)
+  return { ok: result.ok, status: result.status, json: result.json }
+}
+
+export async function cancelFlightOrder(config: AmadeusEnv, orderId: string) {
+  const id = String(orderId || '').trim()
+  if (!id) throw new Error('orderId is required')
+  const token = await getToken(config)
+  const response = await fetch(`${hostBase(config)}/v1/booking/flight-orders/${encodeURIComponent(id)}`, {
+    method: 'DELETE',
+    headers: {
+      Authorization: `Bearer ${token}`,
+      Accept: 'application/json',
+    },
+  })
+  const json = (await response.json().catch(() => ({}))) as Record<string, unknown>
+  return { ok: response.ok, status: response.status, json }
+}
+
+export async function setFlightOrderCommission(
+  config: AmadeusEnv,
+  orderId: string,
+  options: { percentage?: string; amount?: string } = {},
+) {
+  const id = String(orderId || '').trim()
+  if (!id) throw new Error('orderId is required')
+  const percentage =
+    options.percentage != null
+      ? String(options.percentage)
+      : String(process.env.AMADEUS_COMMISSION_PERCENT != null ? process.env.AMADEUS_COMMISSION_PERCENT : '0')
+  const value: Record<string, string> = { commissionType: 'NEW' }
+  if (options.amount != null && options.amount !== '') value.amount = String(options.amount)
+  else value.percentage = percentage
+
+  const result = await amadeusFetch(config, `/v1/booking/flight-orders/${encodeURIComponent(id)}`, {
+    method: 'PATCH',
+    headers: { Accept: 'application/vnd.amadeus+json' },
+    body: JSON.stringify({
+      data: {
+        type: 'flight-order',
+        id,
+        commissions: [{ controls: ['MANUAL'], values: [value] }],
+      },
+    }),
+  })
+  return { ok: result.ok, status: result.status, json: result.json }
+}
+
+/** POST /v1/booking/flight-orders/{id}/issuance */
+export async function issueFlightOrder(
+  config: AmadeusEnv,
+  orderId: string,
+  formOfPayments?: Array<Record<string, unknown>>,
+) {
+  const id = String(orderId || '').trim()
+  if (!id) throw new Error('orderId is required')
+  try {
+    await setFlightOrderCommission(config, id)
+  } catch (err) {
+    console.warn('[Amadeus] Commission PATCH before issuance:', err instanceof Error ? err.message : err)
+  }
+  const fops = formOfPayments?.length ? formOfPayments : [{ other: { method: 'CASH' } }]
+  const result = await amadeusFetch(config, `/v1/booking/flight-orders/${encodeURIComponent(id)}/issuance`, {
+    method: 'POST',
+    body: JSON.stringify({ data: { formOfPayments: fops } }),
+  })
+  return { ok: result.ok, status: result.status, json: result.json }
+}
+
 export async function hotelsByCity(config: AmadeusEnv, cityCode: string) {
   const code = cityCode.trim().toUpperCase()
   if (!code) throw new Error('cityCode is required.')
@@ -743,6 +889,7 @@ export async function healthCheck(config: AmadeusEnv) {
     officeId: config.officeId || null,
     wsap: config.wsap || null,
     sources: config.sources,
-    booking: false,
+    booking: isAmadeusBookingEnabled(),
+    autoIssue: isAmadeusBookingEnabled() && isAmadeusAutoIssueEnabled(),
   }
 }
