@@ -29,7 +29,7 @@ export function FareSortBar({ sort, onChange, cheapest, fastest, recommended, cu
     <div className="overflow-hidden rounded-2xl border border-slate-200 bg-white">
       <div className="flex items-center justify-between gap-3 border-b border-slate-100 px-4 py-2.5">
         <p className="text-sm font-semibold text-naall-navy">
-          {count} itinerar{count === 1 ? 'y' : 'ies'}
+          {count} fare{count === 1 ? '' : 's'}
         </p>
       </div>
       <div className="grid sm:grid-cols-3">

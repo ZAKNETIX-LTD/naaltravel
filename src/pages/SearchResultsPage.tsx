@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { Link, useNavigate } from 'react-router-dom'
 import { X } from 'lucide-react'
-import { FlightCard } from '../components/flights/FlightCard'
+import { FareGroupCard } from '../components/flights/FareGroupCard'
 import { FlightFilters } from '../components/flights/FlightFilters'
 import { FareSortBar } from '../components/flights/FareSortBar'
 import { NearbyDatesStrip } from '../components/flights/NearbyDatesStrip'
@@ -19,10 +19,11 @@ import { pairAmadeusMultiCity, pairAmadeusRoundTrips } from '../lib/amadeusTrans
 import { stampOfferLock } from '../lib/offerLock'
 import { offersTotal } from '../lib/pricing'
 import { timeBucket, type SortKey, type StopFilter, type TimeBucket } from '../lib/flightFilters'
+import { groupSameFares, type FarePair } from '../lib/groupFares'
 import { useBookingStore } from '../store/bookingStore'
 import type { FlightOffer } from '../types/flight'
 
-type Pair = { outbound: FlightOffer; returnFlight?: FlightOffer; legs?: FlightOffer[] }
+type Pair = FarePair
 
 function pairDuration(pair: Pair) {
   const extra = pair.legs?.reduce((sum, leg) => sum + (leg.id === pair.outbound.id ? 0 : leg.durationMinutes), 0) ?? 0
@@ -160,6 +161,15 @@ export function SearchResultsPage() {
     })
   }, [rawPairs, maxPrice, airlineFilter, stops, depTimes, arrTimes, sort])
 
+  const groups = useMemo(() => {
+    const score = (pair: Pair) => pair.outbound.price + pairStops(pair) * 500000
+    return groupSameFares(pairs, (a, b) => {
+      if (sort === 'fastest') return pairDuration(a) - pairDuration(b)
+      if (sort === 'recommended') return score(a) - score(b)
+      return a.outbound.price - b.outbound.price
+    })
+  }, [pairs, sort])
+
   const sortPrices = useMemo(() => {
     if (!rawPairs.length) return { cheapest: null, fastest: null, recommended: null }
     const cheapest = Math.min(...rawPairs.map((pair) => pair.outbound.price))
@@ -274,7 +284,7 @@ export function SearchResultsPage() {
             fastest={sortPrices.fastest}
             recommended={sortPrices.recommended}
             currency={fareCurrency}
-            count={pairs.length}
+            count={groups.length}
           />
 
           {query.data?.warning ? (
@@ -286,20 +296,18 @@ export function SearchResultsPage() {
               {(query.error as Error).message || 'Amadeus search failed.'} Try another date or city pair.
             </p>
           ) : null}
-          {!query.isLoading && !query.isError && pairs.length === 0 ? (
+          {!query.isLoading && !query.isError && groups.length === 0 ? (
             <p className="rounded-2xl bg-white p-6 text-sm text-slate-600">
               No offers for this city pair and date. Try another date, cabin, or nearby airport.
             </p>
           ) : null}
 
-          {pairs.map((pair) => (
-            <FlightCard
-              key={pair.outbound.id}
-              offer={pair.outbound}
-              returnOffer={pair.returnFlight}
-              extraLegs={pair.legs}
-              selected={(pair.outbound.amadeusOfferId || pair.outbound.id) === selectedId}
-              onSelect={() => selectPair(pair.outbound, pair.returnFlight, pair.legs)}
+          {groups.map((group) => (
+            <FareGroupCard
+              key={group.key}
+              group={group}
+              selectedId={selectedId}
+              onSelect={(pair) => selectPair(pair.outbound, pair.returnFlight, pair.legs)}
               onContinue={() => navigate('/checkout')}
             />
           ))}
